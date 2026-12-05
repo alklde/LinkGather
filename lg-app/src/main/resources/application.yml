@@ -1,0 +1,69 @@
+server:
+  port: 8090
+  shutdown: graceful
+
+spring:
+  application:
+    name: linkgather
+  datasource:
+    url: jdbc:mysql://localhost:3308/linkgather?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: root123
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+  data:
+    redis:
+      host: localhost
+      port: 6382
+      timeout: 3s
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+  threads:
+    virtual:
+      enabled: true
+
+linkgather:
+  jwt:
+    secret: linkgather-dev-secret-key-please-change-in-production
+    access-ttl-minutes: 30
+    refresh-ttl-days: 7
+    issuer: linkgather
+  snowflake:
+    worker-id: 1
+    datacenter-id: 1
+  sms:
+    echo-code: true
+  event:
+    enabled: true
+    poll-interval-ms: 200
+    batch-size: 16
+    max-attempts: 3
+    consumer-name: linkgather-1
+  trade:
+    pay-timeout-minutes: 30
+    order-rate-limit: 5
+    order-rate-window-seconds: 10
+    pay-callback-secret: linkgather-demo-secret-change-me
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.linkgather: info
