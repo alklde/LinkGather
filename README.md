@@ -202,6 +202,9 @@ mvn verify
 ./scripts/loadtest.sh
 
 # 13. 前端（另开终端，后端保持运行）：http://localhost:5173/m/home
+
+# 14. 一键完整回归：逐项重置库后跑 verify + 六个业务冒烟 + 异常链路 + WebSocket + 压测 + E2E
+./scripts/full-test.sh
 cd frontend && npm install && npm run dev
 ```
 
@@ -360,6 +363,9 @@ node frontend/scripts/e2e.mjs
 统一响应：`{ "code": 0, "message": "ok", "data": ... }`；业务错误码见 `ResultCode`，鉴权失败返回 HTTP 401、无权限 403。
 
 ## 10. 测试
+
+一键回归：`./scripts/full-test.sh`（每项前重置数据库，逐项打印 ok/fail，最后汇总；只跑某一项可用 `ONLY='E2E' ./scripts/full-test.sh`）。
+
 
 ```bash
 mvn test      # 单元测试，秒级
