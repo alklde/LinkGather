@@ -28,6 +28,25 @@
       <van-button v-if="order.status === 0" type="primary" round :loading="paying" @click="pay">立即支付</van-button>
     </div>
 
+    <div class="actions" v-if="order.status === 2">
+      <van-button type="primary" round @click="reviewShow = true">评价本单</van-button>
+    </div>
+
+    <van-popup v-model:show="reviewShow" position="bottom" round :style="{ padding: '20px 16px 28px' }">
+      <div class="refund-title">评价本单</div>
+      <div class="muted price-small">到店自提后的真实评价，会展示在店铺与商品详情里。</div>
+      <div class="review-rate">
+        <van-rate v-model="rating" :size="26" allow-half />
+        <span class="muted">{{ rating }} 分</span>
+      </div>
+      <van-field v-model="content" type="textarea" rows="3" maxlength="500" show-word-limit placeholder="说说这次拼团体验（选填）" class="refund-field" />
+      <div class="row" style="padding: 6px 0 14px">
+        <span class="muted price-small">匿名评价</span>
+        <van-switch v-model="anonymous" size="20px" />
+      </div>
+      <van-button type="primary" block round :loading="submitting" @click="submitReview">提交评价</van-button>
+    </van-popup>
+
     <van-popup v-model:show="refundShow" position="bottom" round :style="{ padding: '20px 16px 28px' }">
       <div class="refund-title">申请退款</div>
       <div class="muted price-small">仅已支付且未核销的订单可退款，提交后由平台管理员审核。</div>
@@ -42,7 +61,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { showConfirmDialog, showFailToast, showSuccessToast } from 'vant'
-import { orderApi } from '../../api/modules'
+import { orderApi, reviewApi } from '../../api/modules'
 import type { Order } from '../../api/types'
 import { dateTime, money } from '../../utils/format'
 
@@ -52,6 +71,11 @@ const paying = ref(false)
 const refunding = ref(false)
 const refundShow = ref(false)
 const reason = ref('')
+const reviewShow = ref(false)
+const rating = ref(5)
+const content = ref('')
+const anonymous = ref(false)
+const submitting = ref(false)
 
 const statusHint = computed(() => {
   switch (order.value?.status) {
@@ -123,6 +147,23 @@ async function submitRefund() {
   }
 }
 
+async function submitReview() {
+  submitting.value = true
+  try {
+    await reviewApi.submit(order.value!.orderNo, {
+      rating: rating.value,
+      content: content.value,
+      anonymous: anonymous.value
+    })
+    reviewShow.value = false
+    showSuccessToast('感谢评价')
+  } catch (e: any) {
+    showFailToast(e.message || '评价失败')
+  } finally {
+    submitting.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -138,6 +179,7 @@ onMounted(load)
 .verify-code { font-size: 40px; letter-spacing: 8px; font-weight: 700; color: #ff6b35; margin: 8px 0; }
 .label { color: #8a919f; font-size: 13px; }
 .actions { display: flex; gap: 12px; padding: 8px 16px 24px; }
+.review-rate { display: flex; align-items: center; gap: 10px; padding: 12px 4px; }
 .actions .van-button { flex: 1; }
 .refund-title { font-size: 17px; font-weight: 600; margin-bottom: 6px; }
 .refund-field { background: #f7f8fa; border-radius: 8px; margin: 12px 0; padding: 8px; }

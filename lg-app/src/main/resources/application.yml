@@ -3,6 +3,10 @@ server:
   shutdown: graceful
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   application:
     name: linkgather
   datasource:
@@ -27,6 +31,9 @@ spring:
       enabled: true
 
 linkgather:
+  upload:
+    dir: ./uploads
+    url-prefix: /uploads
   jwt:
     secret: linkgather-dev-secret-key-please-change-in-production
     access-ttl-minutes: 30

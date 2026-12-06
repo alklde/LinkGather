@@ -46,6 +46,21 @@
       </div>
     </div>
 
+    <div class="card" v-if="reviews && reviews.count">
+      <div class="row">
+        <b>店铺评价</b>
+        <span class="muted">★ {{ reviews.avgRating }} · {{ reviews.count }} 条</span>
+      </div>
+      <div v-for="r in reviews.page.records.slice(0, 3)" :key="r.id" class="review-item">
+        <div class="row">
+          <van-rate :model-value="r.rating" readonly :size="14" color="#ff6b35" />
+          <span class="muted price-small">{{ r.userNickname }}</span>
+        </div>
+        <div class="review-content">{{ r.content || '用户未填写文字评价' }}</div>
+        <div v-if="r.reply" class="review-reply">团长回复：{{ r.reply }}</div>
+      </div>
+    </div>
+
     <div class="actions">
       <van-button type="primary" block round size="large" :loading="submitting" :disabled="!canJoin" @click="join">
         {{ !detail.joinable ? joinTip : '立即拼团' }}
@@ -63,8 +78,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showFailToast, showSuccessToast } from 'vant'
-import { activityApi, cartApi, orderApi } from '../../api/modules'
-import type { ActivityDetail, Group } from '../../api/types'
+import { activityApi, cartApi, orderApi, reviewApi } from '../../api/modules'
+import type { ActivityDetail, Group, ReviewSummary } from '../../api/types'
 import { useAuthStore } from '../../stores/auth'
 import { countdown, dateTime, money } from '../../utils/format'
 
@@ -74,6 +89,7 @@ const auth = useAuthStore()
 
 const detail = ref<ActivityDetail | null>(null)
 const group = ref<Group | null>(null)
+const reviews = ref<ReviewSummary | null>(null)
 const quantity = ref(1)
 const left = ref<string | null>(null)
 const submitting = ref(false)
@@ -101,6 +117,9 @@ async function load() {
   tick()
   timer = window.setInterval(tick, 1000)
   activityApi.group(id).then((g) => (group.value = g)).catch(() => (group.value = null))
+  reviewApi.byShop(detail.value.activity.shopId, { page: 1, size: 3 })
+    .then((res) => (reviews.value = res))
+    .catch(() => (reviews.value = null))
 }
 
 function tick() {
@@ -161,4 +180,8 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .cart-btn { margin-top: 10px; }
 .tip { font-size: 12px; text-align: center; margin-top: 12px; }
 .center-loading { display: block; margin: 80px auto; }
+
+.review-item { padding: 10px 0; border-top: 1px dashed #eee; }
+.review-content { font-size: 14px; margin-top: 4px; line-height: 1.6; }
+.review-reply { font-size: 13px; color: #8a919f; margin-top: 6px; background: #f7f8fa; border-radius: 8px; padding: 8px 10px; }
 </style>

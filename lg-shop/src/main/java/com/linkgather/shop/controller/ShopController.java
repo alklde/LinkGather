@@ -7,6 +7,7 @@ import com.linkgather.common.exception.BizException;
 import com.linkgather.shop.dto.CreateShopRequest;
 import com.linkgather.shop.dto.NearbyShopVO;
 import com.linkgather.shop.dto.ShopVO;
+import com.linkgather.shop.service.ShopAccessService;
 import com.linkgather.shop.service.ShopService;
 import com.linkgather.user.entity.Leader;
 import com.linkgather.user.service.LeaderService;
@@ -31,6 +32,7 @@ public class ShopController {
 
     private final ShopService shopService;
     private final LeaderService leaderService;
+    private final ShopAccessService shopAccessService;
 
     @GetMapping("/{id}")
     public Result<ShopVO> detail(@PathVariable Long id) {
@@ -48,6 +50,15 @@ public class ShopController {
             @RequestParam(defaultValue = "5") double radiusKm,
             @RequestParam(defaultValue = "10") int limit) {
         return Result.ok(shopService.nearby(longitude, latitude, radiusKm, limit));
+    }
+
+
+    @PostMapping("/{id}/business")
+    public Result<ShopVO> business(@PathVariable Long id, @RequestParam int status) {
+        Long userId = UserContext.require();
+        Leader leader = leaderService.requireApproved(userId);
+        shopAccessService.requireManager(userId, id);
+        return Result.ok(shopService.toggleBusiness(id, status));
     }
 
     @PostMapping

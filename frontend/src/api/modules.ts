@@ -1,7 +1,8 @@
 import http from './http'
 import type {
   Activity, ActivityDetail, AdminOrder, Bill, Cart, CheckoutResult, Group, Leader,
-  LoginResponse, Order, OrderCreated, Overview, PageResult, PayResult, Refund, User, VerifyRecord
+  Category, LoginResponse, Order, OrderCreated, Overview, PageResult, PayResult, Refund, Review,
+  ReviewSummary, SalesPoint, Staff, TopProduct, User, VerifyRecord
 } from './types'
 
 export const authApi = {
@@ -56,6 +57,48 @@ export const leaderApi = {
   me: () => http.get<any, Leader | null>('/leaders/me')
 }
 
+
+export const reviewApi = {
+  submit: (orderNo: string, payload: { rating: number; content: string; images?: string[]; anonymous?: boolean }) =>
+    http.post<any, Review>(`/orders/${orderNo}/review`, payload),
+  byShop: (shopId: number | string, params: { page?: number; size?: number }) =>
+    http.get<any, ReviewSummary>(`/shops/${shopId}/reviews`, { params }),
+  byProduct: (productId: number | string, params: { page?: number; size?: number }) =>
+    http.get<any, ReviewSummary>(`/products/${productId}/reviews`, { params }),
+  mine: (params: { page?: number; size?: number }) =>
+    http.get<any, PageResult<Review>>('/reviews/mine', { params }),
+  reply: (id: number, reply: string) => http.post(`/reviews/${id}/reply`, { reply })
+}
+
+export const categoryApi = {
+  byShop: (shopId: number | string) => http.get<any, Category[]>('/categories', { params: { shopId } }),
+  create: (payload: { shopId: number; name: string; sort?: number }) => http.post('/categories', payload),
+  update: (id: number, payload: { name: string; sort?: number }) => http.put(`/categories/${id}`, payload),
+  disable: (id: number) => http.delete(`/categories/${id}`)
+}
+
+export const staffApi = {
+  byShop: (shopId: number | string) => http.get<any, Staff[]>('/staff', { params: { shopId } }),
+  create: (payload: { shopId: number; phone: string; name: string; role: number }) => http.post('/staff', payload),
+  disable: (id: number) => http.delete(`/staff/${id}`)
+}
+
+export const productApi = {
+  manage: (params: { shopId?: number; page?: number; size?: number }) =>
+    http.get<any, PageResult<any>>('/products/manage', { params }),
+  update: (id: number, payload: any) => http.put(`/products/${id}`, payload),
+  toggle: (id: number, status: number) => http.post(`/products/${id}/status?status=${status}`),
+  upload: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return http.post<any, { url: string }>('/files', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+  }
+}
+
+export const shopApi = {
+  business: (shopId: number | string, status: number) => http.post(`/shops/${shopId}/business?status=${status}`)
+}
+
 const adminBase = '/admin'
 
 export const adminApi = {
@@ -76,6 +119,10 @@ export const adminApi = {
   orderDetail: (orderNo: string) => http.get<any, AdminOrder>(`${adminBase}/orders/${orderNo}`),
   exportOrders: (params: { status?: number; orderNo?: string; userId?: number }) =>
     http.get<any, Blob>(`${adminBase}/orders/export.csv`, { params, responseType: 'blob' }),
+  exportXlsx: (params: { status?: number; orderNo?: string; userId?: number }) =>
+    http.get<any, Blob>(`${adminBase}/orders/export.xlsx`, { params, responseType: 'blob' }),
+  sales: (days = 7) => http.get<any, SalesPoint[]>(`${adminBase}/stats/sales`, { params: { days } }),
+  topProducts: (limit = 10) => http.get<any, TopProduct[]>(`${adminBase}/stats/top-products`, { params: { limit } }),
 
   verifyRecords: (params: { page?: number; size?: number }) =>
     http.get<any, PageResult<VerifyRecord>>(`${adminBase}/verify-records`, { params }),
@@ -87,5 +134,11 @@ export const adminApi = {
 
   bills: (params: { status?: number; page?: number; size?: number }) =>
     http.get<any, PageResult<Bill>>(`${adminBase}/settlement/bills`, { params }),
-  settleBill: (billNo: string) => http.post(`${adminBase}/settlement/bills/${billNo}/settle`)
+  settleBill: (billNo: string) => http.post(`${adminBase}/settlement/bills/${billNo}/settle`),
+
+  reviews: (params: { status?: number; page?: number; size?: number }) =>
+    http.get<any, PageResult<Review>>(`${adminBase}/reviews`, { params }),
+  setReviewStatus: (id: number, visible: boolean) =>
+    http.post(`${adminBase}/reviews/${id}/${visible ? 'show' : 'hide'}`),
+  replyReview: (id: number, reply: string) => http.post(`/reviews/${id}/reply`, { reply })
 }

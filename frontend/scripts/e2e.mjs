@@ -99,6 +99,24 @@ await clickText('立即支付')
 await sleep(1200)
 await shot('05-order-paid')
 
+// 核销并评价，让管理端「评价审核」与店铺评价有真实数据
+const orderNo = page.url().split('/').pop()
+const review = await page.evaluate(async (no) => {
+  const token = localStorage.getItem('lg_access')
+  const h = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+  const detail = await fetch(`/api/orders/${no}`, { headers: h }).then((r) => r.json())
+  const code = detail?.data?.verifyCode
+  if (!code) return { ok: false, msg: 'no verifyCode' }
+  await fetch('/api/verify', { method: 'POST', headers: h, body: JSON.stringify({ code }) })
+  const res = await fetch(`/api/orders/${no}/review`, {
+    method: 'POST',
+    headers: h,
+    body: JSON.stringify({ rating: 5, content: '蓝莓很新鲜，自提点就在小区门口，团长回复也快', anonymous: false })
+  }).then((r) => r.json())
+  return { ok: res.code === 0, msg: res.message }
+}, orderNo)
+console.log('[review]', JSON.stringify(review))
+
 await goto('/m/activity/6001')
 await clickText('加入购物车')
 await goto('/m/cart')
@@ -145,6 +163,20 @@ await shot('14-admin-refunds')
 await clickText('结算账单')
 await waitPath('/admin/bills')
 await shot('15-admin-bills')
+
+await clickText('评价审核')
+await waitPath('/admin/reviews')
+await shot('16-admin-reviews')
+
+await clickText('商品与分类')
+await waitPath('/admin/products')
+await sleep(600)
+await shot('17-admin-products')
+
+await clickText('员工管理')
+await waitPath('/admin/staff')
+await sleep(400)
+await shot('18-admin-staff')
 
 } catch (e) {
   console.error('[e2e error]', e.message)

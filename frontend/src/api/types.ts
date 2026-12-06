@@ -181,3 +181,57 @@ export interface VerifyRecord {
   operatorId: number
   createTime: string
 }
+
+export interface Review {
+  id: number
+  orderNo: string
+  shopId: number
+  productId: number
+  activityId: number
+  userNickname: string
+  rating: number
+  content: string
+  images?: string
+  anonymous: boolean
+  reply?: string
+  replyTime?: string
+  status: number
+  createTime?: string
+}
+
+export interface ReviewSummary {
+  avgRating: number
+  count: number
+  page: PageResult<Review>
+}
+
+export interface Category {
+  id: number
+  shopId: number
+  name: string
+  sort: number
+  status: number
+}
+
+export interface Staff {
+  id: number
+  userId: number
+  shopId: number
+  name: string
+  role: number
+  status: number
+  createTime?: string
+}
+
+export interface SalesPoint {
+  date: string
+  orderCount: number
+  amount: number
+}
+
+export interface TopProduct {
+  productId: number
+  name: string
+  orderCount: number
+  amount: number
+}

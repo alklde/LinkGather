@@ -42,11 +42,26 @@ CREATE TABLE t_shop (
     longitude   DECIMAL(10, 6) DEFAULT NULL,
     latitude    DECIMAL(10, 6) DEFAULT NULL,
     status      TINYINT       NOT NULL DEFAULT 1,
+    business_status TINYINT   NOT NULL DEFAULT 1 COMMENT '0 休息中 1 营业中',
     create_time DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_leader (leader_id)
 ) ENGINE = InnoDB COMMENT '店铺';
+
+DROP TABLE IF EXISTS t_category;
+CREATE TABLE t_category (
+    id          BIGINT       NOT NULL,
+    shop_id     BIGINT       NOT NULL,
+    name        VARCHAR(50)  NOT NULL,
+    sort        INT          NOT NULL DEFAULT 0,
+    status      TINYINT      NOT NULL DEFAULT 1,
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_shop_name (shop_id, name),
+    KEY idx_shop (shop_id, sort)
+) ENGINE = InnoDB COMMENT '商品分类';
 
 DROP TABLE IF EXISTS t_product;
 CREATE TABLE t_product (
@@ -54,6 +69,7 @@ CREATE TABLE t_product (
     shop_id     BIGINT         NOT NULL,
     name        VARCHAR(100)   NOT NULL,
     category    VARCHAR(50)    NOT NULL DEFAULT 'other',
+    category_id BIGINT         DEFAULT NULL,
     main_image  VARCHAR(255)   DEFAULT NULL,
     price       DECIMAL(10, 2) NOT NULL COMMENT '展示价（最低 sku 价）',
     description VARCHAR(500)   DEFAULT NULL,
@@ -61,7 +77,8 @@ CREATE TABLE t_product (
     create_time DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    KEY idx_shop (shop_id)
+    KEY idx_shop (shop_id),
+    KEY idx_category (category_id)
 ) ENGINE = InnoDB COMMENT '商品';
 
 DROP TABLE IF EXISTS t_sku;
@@ -159,6 +176,30 @@ CREATE TABLE t_cart_item (
     KEY idx_user (user_id)
 ) ENGINE = InnoDB COMMENT '购物车';
 
+DROP TABLE IF EXISTS t_review;
+CREATE TABLE t_review (
+    id          BIGINT       NOT NULL,
+    order_no    VARCHAR(32)  NOT NULL,
+    user_id     BIGINT       NOT NULL,
+    shop_id     BIGINT       NOT NULL,
+    product_id  BIGINT       NOT NULL,
+    activity_id BIGINT       NOT NULL,
+    rating      TINYINT      NOT NULL COMMENT '1-5 星',
+    content     VARCHAR(500) DEFAULT NULL,
+    images      VARCHAR(1000) DEFAULT NULL COMMENT '逗号分隔图片地址',
+    anonymous   TINYINT      NOT NULL DEFAULT 0,
+    reply       VARCHAR(500) DEFAULT NULL COMMENT '商家回复',
+    reply_time  DATETIME     DEFAULT NULL,
+    status      TINYINT      NOT NULL DEFAULT 1 COMMENT '0 隐藏 1 显示',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_order (order_no),
+    KEY idx_shop (shop_id, status, create_time),
+    KEY idx_product (product_id, status, create_time),
+    KEY idx_user (user_id)
+) ENGINE = InnoDB COMMENT '订单评价';
+
 DROP TABLE IF EXISTS t_payment;
 CREATE TABLE t_payment (
     id            BIGINT         NOT NULL,
@@ -220,6 +261,20 @@ CREATE TABLE t_pickup_point (
     PRIMARY KEY (id),
     KEY idx_shop (shop_id)
 ) ENGINE = InnoDB COMMENT '自提点';
+
+DROP TABLE IF EXISTS t_staff;
+CREATE TABLE t_staff (
+    id          BIGINT       NOT NULL,
+    user_id     BIGINT       NOT NULL,
+    shop_id     BIGINT       NOT NULL,
+    name        VARCHAR(50)  NOT NULL,
+    role        TINYINT      NOT NULL DEFAULT 2 COMMENT '1 店长 2 核销员',
+    status      TINYINT      NOT NULL DEFAULT 1,
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user (user_id),
+    KEY idx_shop (shop_id)
+) ENGINE = InnoDB COMMENT '店铺员工';
 
 DROP TABLE IF EXISTS t_verify_record;
 CREATE TABLE t_verify_record (

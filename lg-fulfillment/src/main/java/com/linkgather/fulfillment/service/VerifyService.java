@@ -8,8 +8,17 @@ import com.linkgather.fulfillment.dto.VerifyOrderVO;
 import com.linkgather.fulfillment.dto.VerifyRecordVO;
 import com.linkgather.fulfillment.entity.VerifyRecord;
 import com.linkgather.fulfillment.mapper.VerifyRecordMapper;
+import com.linkgather.marketing.dto.ActivityDetailVO;
+import com.linkgather.marketing.service.ActivityService;
+import com.linkgather.shop.entity.Shop;
+import com.linkgather.shop.mapper.ShopMapper;
+import com.linkgather.shop.service.StaffService;
 import com.linkgather.trade.entity.Order;
 import com.linkgather.trade.mapper.OrderMapper;
+import com.linkgather.user.entity.Leader;
+import com.linkgather.user.entity.User;
+import com.linkgather.user.mapper.UserMapper;
+import com.linkgather.user.service.LeaderService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +48,11 @@ public class VerifyService {
     private final OrderMapper orderMapper;
     private final VerifyRecordMapper verifyRecordMapper;
     private final SnowflakeIdGenerator idGenerator;
+    private final ActivityService activityService;
+    private final ShopMapper shopMapper;
+    private final StaffService staffService;
+    private final UserMapper userMapper;
+    private final LeaderService leaderService;
 
     @Transactional
     public VerifyOrderVO verify(Long operatorId, String code) {
@@ -49,6 +63,7 @@ public class VerifyService {
         if (order.getStatus() == Order.STATUS_VERIFIED) {
             throw new BizException(ResultCode.ORDER_ALREADY_VERIFIED);
         }
+        authorize(operatorId, order);
 
         VerifyRecord record = new VerifyRecord();
         record.setId(idGenerator.nextId());
@@ -69,6 +84,29 @@ public class VerifyService {
         order.setVerifyTime(now);
         log.info("订单核销成功 orderNo={}, operatorId={}", order.getOrderNo(), operatorId);
         return VerifyOrderVO.of(order, operatorId);
+    }
+
+    /** 平台管理员、本店团长、本店核销员都可以核销。 */
+    private void authorize(Long operatorId, Order order) {
+        User user = userMapper.selectById(operatorId);
+        if (user != null && user.getRole() != null && user.getRole() == 1) {
+            return;
+        }
+        ActivityDetailVO detail = activityService.detail(order.getActivityId());
+        if (detail == null) {
+            throw new BizException(ResultCode.FORBIDDEN, "订单对应的活动不存在");
+        }
+        Long shopId = detail.activity().shopId();
+        Shop shop = shopMapper.selectById(shopId);
+        Leader leader = leaderService.findByUserId(operatorId);
+        if (leader != null && leader.getStatus() == Leader.STATUS_APPROVED
+                && shop != null && leader.getId().equals(shop.getLeaderId())) {
+            return;
+        }
+        if (staffService.isStaffOf(operatorId, shopId)) {
+            return;
+        }
+        throw new BizException(ResultCode.FORBIDDEN, "只有本店团长或核销员可以核销");
     }
 
     /** 管理端：核销记录分页，按时间倒序。 */

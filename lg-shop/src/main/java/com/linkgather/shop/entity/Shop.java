@@ -18,6 +18,8 @@ public class Shop {
     private BigDecimal longitude;
     private BigDecimal latitude;
     private Integer status;
+    /** 0 休息中 1 营业中。 */
+    private Integer businessStatus;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
 }

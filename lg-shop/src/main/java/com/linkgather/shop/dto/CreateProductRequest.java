@@ -11,6 +11,7 @@ public record CreateProductRequest(
         @NotNull Long shopId,
         @NotBlank String name,
         @NotBlank String category,
+        Long categoryId,
         String description,
         String mainImage,
         @NotNull @NotEmpty @Valid List<SkuItem> skus) {

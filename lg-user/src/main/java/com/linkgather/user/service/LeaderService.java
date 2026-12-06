@@ -59,6 +59,10 @@ public class LeaderService {
         return leader == null ? null : LeaderVO.of(leader);
     }
 
+    public Leader findByUserId(Long userId) {
+        return leaderMapper.selectOne(Wrappers.<Leader>lambdaQuery().eq(Leader::getUserId, userId));
+    }
+
     public Leader requireApproved(Long userId) {
         Leader leader = leaderMapper.selectOne(
                 Wrappers.<Leader>lambdaQuery().eq(Leader::getUserId, userId));

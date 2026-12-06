@@ -22,6 +22,8 @@ public enum ResultCode {
 
     PRODUCT_NOT_FOUND(3001, "商品不存在"),
     SHOP_NOT_FOUND(3002, "店铺不存在"),
+    CATEGORY_NOT_FOUND(3003, "商品分类不存在"),
+    SHOP_CLOSED(3004, "店铺休息中，暂不接单"),
 
     ACTIVITY_NOT_FOUND(4001, "团购活动不存在"),
     ACTIVITY_NOT_STARTED(4002, "活动尚未开始"),
@@ -41,7 +43,11 @@ public enum ResultCode {
     DUPLICATE_REQUEST(5007, "重复请求"),
     REFUND_NOT_FOUND(5008, "退款单不存在"),
     CART_EMPTY(5009, "购物车没有勾选的商品"),
-    CART_ITEM_NOT_FOUND(5010, "购物车商品不存在");
+    CART_ITEM_NOT_FOUND(5010, "购物车商品不存在"),
+    REVIEW_NOT_FOUND(5011, "评价不存在"),
+    REVIEW_DUPLICATE(5012, "该订单已评价"),
+    STAFF_NOT_FOUND(2005, "员工不存在"),
+    UPLOAD_FAILED(1003, "文件上传失败");
 
     private final int code;
     private final String message;

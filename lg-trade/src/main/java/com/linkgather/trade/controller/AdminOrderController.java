@@ -18,6 +18,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -59,6 +66,41 @@ public class AdminOrderController {
     public Result<AdminOrderVO> detail(@PathVariable String orderNo) {
         adminService.requireAdmin(UserContext.require());
         return Result.ok(orderService.adminDetail(orderNo));
+    }
+
+    /** Excel 导出：管理端运营数据，最多 5000 行。 */
+    @GetMapping("/orders/export.xlsx")
+    public ResponseEntity<byte[]> exportXlsx(@RequestParam(required = false) Integer status,
+                                             @RequestParam(required = false) String orderNo,
+                                             @RequestParam(required = false) Long userId) throws IOException {
+        adminService.requireAdmin(UserContext.require());
+        var records = orderService.adminPage(status, orderNo, userId, 1, 5000).records();
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("订单");
+            String[] headers = {"订单号", "批次号", "用户ID", "活动ID", "数量", "金额", "状态", "下单时间", "支付时间"};
+            Row head = sheet.createRow(0);
+            for (int i = 0; i < headers.length; i++) {
+                head.createCell(i).setCellValue(headers[i]);
+            }
+            int rowIndex = 1;
+            for (var order : records) {
+                Row row = sheet.createRow(rowIndex++);
+                row.createCell(0).setCellValue(order.orderNo());
+                row.createCell(1).setCellValue(order.batchNo() == null ? "" : order.batchNo());
+                row.createCell(2).setCellValue(order.userId());
+                row.createCell(3).setCellValue(order.activityId());
+                row.createCell(4).setCellValue(order.quantity());
+                row.createCell(5).setCellValue(order.amount().doubleValue());
+                row.createCell(6).setCellValue(order.statusText());
+                row.createCell(7).setCellValue(String.valueOf(order.createTime()));
+                row.createCell(8).setCellValue(order.payTime() == null ? "" : String.valueOf(order.payTime()));
+            }
+            workbook.write(out);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=orders.xlsx")
+                    .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    .body(out.toByteArray());
+        }
     }
 
     @GetMapping("/stats/overview")

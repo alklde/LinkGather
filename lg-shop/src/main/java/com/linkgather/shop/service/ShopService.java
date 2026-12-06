@@ -52,6 +52,17 @@ public class ShopService {
         }, CACHE_TTL);
     }
 
+
+    /** 商家切换营业状态：0 休息中，1 营业中。 */
+    @Transactional
+    public ShopVO toggleBusiness(Long shopId, int status) {
+        Shop shop = requireShop(shopId);
+        shop.setBusinessStatus(status == 1 ? 1 : 0);
+        shopMapper.updateById(shop);
+        cache.evict("lg:cache:shop:" + shopId);
+        return ShopVO.of(shop);
+    }
+
     public Shop requireShop(Long id) {
         ShopVO vo = detail(id);
         if (vo == null) {
@@ -71,6 +82,7 @@ public class ShopService {
         shop.setLongitude(request.longitude());
         shop.setLatitude(request.latitude());
         shop.setStatus(1);
+        shop.setBusinessStatus(1);
         shopMapper.insert(shop);
 
         redisTemplate.opsForGeo().add(GEO_KEY,

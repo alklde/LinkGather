@@ -12,13 +12,21 @@ INSERT INTO t_user (id, phone, nickname, avatar, status, role) VALUES
 INSERT INTO t_leader (id, user_id, real_name, phone, commission_rate, status) VALUES
  (2001, 1001, '陈团长', '13800000001', 0.0500, 1);
 
-INSERT INTO t_shop (id, leader_id, name, logo, address, longitude, latitude, status) VALUES
- (3001, 2001, '邻里鲜生（望京店）', NULL, '北京市朝阳区望京西路 8 号', 116.470000, 39.990000, 1),
- (3002, 2001, '小陈果园（望京店）', NULL, '北京市朝阳区阜通东大街 6 号', 116.480000, 39.995000, 1);
+INSERT INTO t_shop (id, leader_id, name, logo, address, longitude, latitude, status, business_status) VALUES
+ (3001, 2001, '邻里鲜生（望京店）', NULL, '北京市朝阳区望京西路 8 号', 116.470000, 39.990000, 1, 1),
+ (3002, 2001, '小陈果园（望京店）', NULL, '北京市朝阳区阜通东大街 6 号', 116.480000, 39.995000, 1, 1);
 
-INSERT INTO t_product (id, shop_id, name, category, main_image, price, description, status) VALUES
- (4001, 3001, '云南高山蓝莓 125g×4 盒', 'fruit', NULL, 39.90, '冷链直发，酸甜可口', 1),
- (4002, 3002, '烟台红富士苹果 5 斤', 'fruit', NULL, 29.90, '脆甜多汁，当季采摘', 1);
+INSERT INTO t_category (id, shop_id, name, sort, status) VALUES
+ (3101, 3001, '当季水果', 1, 1),
+ (3102, 3001, '时令蔬菜', 2, 1),
+ (3201, 3002, '水果礼盒', 1, 1);
+
+INSERT INTO t_product (id, shop_id, name, category, category_id, main_image, price, description, status) VALUES
+ (4001, 3001, '云南高山蓝莓 125g×4 盒', 'fruit', 3101, NULL, 39.90, '冷链直发，酸甜可口', 1),
+ (4002, 3002, '烟台红富士苹果 5 斤', 'fruit', 3201, NULL, 29.90, '脆甜多汁，当季采摘', 1);
+
+INSERT INTO t_staff (id, user_id, shop_id, name, role, status) VALUES
+ (9001, 1002, 3001, '小林（核销员）', 2, 1);
 
 INSERT INTO t_sku (id, product_id, name, price, status) VALUES
  (5001, 4001, '125g×4 盒', 39.90, 1),

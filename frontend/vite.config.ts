@@ -11,6 +11,15 @@ export default defineConfig({
       '/api': {
         target: process.env.BACKEND_URL || 'http://localhost:8090',
         changeOrigin: true
+      },
+      '/ws': {
+        target: process.env.BACKEND_URL || 'http://localhost:8090',
+        changeOrigin: true,
+        ws: true
+      },
+      '/uploads': {
+        target: process.env.BACKEND_URL || 'http://localhost:8090',
+        changeOrigin: true
       }
     }
   },

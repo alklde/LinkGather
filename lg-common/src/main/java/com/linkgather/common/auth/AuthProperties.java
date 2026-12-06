@@ -19,6 +19,7 @@ public class AuthProperties {
             "/api/groups/**",
             "/api/shops/**",
             "/api/pickup-points/**",
+            "/uploads/**",
             "/actuator/**",
             "/v3/api-docs/**",
             "/swagger-ui/**",

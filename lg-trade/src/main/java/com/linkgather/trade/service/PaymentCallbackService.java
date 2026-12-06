@@ -3,12 +3,14 @@ package com.linkgather.trade.service;
 import com.linkgather.common.api.ResultCode;
 import com.linkgather.common.exception.BizException;
 import com.linkgather.common.id.SnowflakeIdGenerator;
+import com.linkgather.common.tx.AfterCommit;
 import com.linkgather.trade.dto.GroupVO;
 import com.linkgather.trade.dto.PaymentCallbackRequest;
 import com.linkgather.trade.dto.PayResultVO;
 import com.linkgather.trade.entity.GroupInstance;
 import com.linkgather.trade.entity.IdempotentRecord;
 import com.linkgather.trade.entity.Order;
+import com.linkgather.trade.event.OrderPaidEvent;
 import com.linkgather.trade.entity.Payment;
 import com.linkgather.trade.mapper.GroupInstanceMapper;
 import com.linkgather.trade.mapper.IdempotentRecordMapper;
@@ -18,6 +20,7 @@ import com.linkgather.trade.pay.PaySigner;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +51,7 @@ public class PaymentCallbackService {
     private final GroupService groupService;
     private final PaySigner paySigner;
     private final SnowflakeIdGenerator idGenerator;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public PayResultVO handle(PaymentCallbackRequest request) {
@@ -91,6 +95,8 @@ public class PaymentCallbackService {
         GroupVO group = groupService.join(paid);
         log.info("支付成功 orderNo={}, groupInstanceId={}, groupStatus={}",
                 request.orderNo(), group.groupInstanceId(), group.status());
+        AfterCommit.run(() -> eventPublisher.publishEvent(
+                new OrderPaidEvent(paid.getOrderNo(), paid.getUserId(), paid.getActivityId(), paid.getAmount())));
         return new PayResultVO(request.payNo(), request.orderNo(), request.amount(), true, group.status());
     }
 

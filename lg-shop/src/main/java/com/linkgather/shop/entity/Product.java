@@ -14,6 +14,7 @@ public class Product {
     private Long shopId;
     private String name;
     private String category;
+    private Long categoryId;
     private String mainImage;
     private BigDecimal price;
     private String description;

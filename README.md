@@ -14,7 +14,7 @@
                                    │
              满员成团 ─────────────┴────────────▶ 超时未成团：自动解散 + 退款 + 回滚库存
                 │
-        到店自提核销（6 位核销码）──▶ 已核销
+        到店自提核销（6 位核销码）──▶ 已核销 ──▶ 用户评价（评分/图文/匿名，一单一评）
                                    │
                      按月生成团长结算账单（已核销金额 × 分佣比例）
 ```
@@ -30,6 +30,8 @@
 | 订单状态 | 无 | 待支付 / 已支付 / 已核销 / 已取消 / 已退款 显式状态机 |
 | 一致性 | 缓存旁路 | 多级缓存 + 逻辑过期 + 互斥重建 + 布隆防穿透 |
 | 定时任务 | 无 | 延迟队列关单、拼团超时解散、凌晨库存对账 |
+| 商家与内容 | 探店笔记、点赞、关注、签到 | 商品评价（评分/回复/审核/匿名）、分类、员工、营业状态、图片上传 |
+| 经营能力 | 简单统计 | 成交趋势、热销商品、CSV/Excel 导出、WebSocket 来单提醒 |
 
 ## 2. 技术栈
 
@@ -141,9 +143,16 @@ submit ──(Lua 扣库存)──> publish order.create ──> Redis Stream
 | 时钟回拨 | 雪花算法检测回拨 > 5ms 直接拒绝生成 |
 | 链路排查 | TraceIdFilter 注入 MDC + 响应头 `X-Trace-Id` |
 
+### 4.8 评价与店铺运营（对齐外卖/到店的广度）
+
+- **评价**：订单核销后才能评（`t_order.status=2`），`t_review.order_no` 唯一键保证一单一评；评分 1–5、文字 ≤500 字、最多 6 张图、可匿名。店铺详情返回平均分与评价数，团长可回复，平台管理员可隐藏/恢复。
+- **店铺经营**：`t_category` 分类、`t_staff` 员工（店长/核销员）、`t_shop.business_status` 营业状态、商品编辑/上下架、本地图片上传（`/api/files`，生产可换 OSS）。
+- **权限**：平台管理员可管理任意店铺，团长只能管理自己的店（`ShopAccessService`）；核销人放宽为「平台管理员 / 本店团长 / 本店核销员」。
+- **统计与提醒**：近 7 天成交趋势、热销商品 TopN、订单 CSV/Excel 导出；支付成功后通过 WebSocket（`/ws/orders`，`?token=` 握手鉴权）向管理端广播来单提醒。
+
 ## 5. 数据库表
 
-`t_user`、`t_leader`、`t_shop`、`t_product`、`t_sku`、`t_group_activity`、`t_group_instance`、`t_order`、`t_payment`、`t_stock_log`、`t_pickup_point`、`t_verify_record`、`t_settlement_bill`、`t_settlement_item`、`t_reconcile_record`、`t_refund`、`t_cart_item`、`t_idempotent_record`。
+21 张表：`t_user`、`t_leader`、`t_shop`、`t_product`、`t_sku`、`t_group_activity`、`t_group_instance`、`t_order`、`t_payment`、`t_stock_log`、`t_pickup_point`、`t_verify_record`、`t_settlement_bill`、`t_settlement_item`、`t_reconcile_record`、`t_refund`、`t_cart_item`、`t_review`、`t_category`、`t_staff`、`t_idempotent_record`。
 完整建表见 [`db/schema.sql`](db/schema.sql)，演示数据见 [`db/seed.sql`](db/seed.sql)。
 
 ## 6. 快速开始
@@ -168,16 +177,22 @@ java -jar lg-app/target/lg-app-1.0.0.jar
 # 6. 逆向链路冒烟：取消→退款审核通过→退款驳回→已核销禁止退款→越权审核 403
 ./scripts/reverse-smoke.sh
 
-# 7. 异常链路演示（超时关单 / 拼团超时解散退款，会额外占用 8091、8092 端口）
+# 7. 广度冒烟：分类/商品/图片上传/营业状态/员工/自提点/评价/统计/Excel
+./scripts/breadth-smoke.sh
+
+# 8. 来单提醒冒烟：管理员建 WebSocket，用户下单支付后应收到广播
+node scripts/ws-smoke.mjs
+
+# 9. 异常链路演示（超时关单 / 拼团超时解散退款，会额外占用 8091、8092 端口）
 ./scripts/demo-lifecycle.sh
 
-# 8. 集成测试（Testcontainers 自动拉起 MySQL 8 + Redis 7，需要本机 Docker）
+# 10. 集成测试（Testcontainers 自动拉起 MySQL 8 + Redis 7，需要本机 Docker）
 mvn verify
 
-# 9. 压测：50 用户 × 3 次并发下单，150 请求抢 100 库存，验证不超卖
+# 11. 压测：50 用户 × 3 次并发下单，150 请求抢 100 库存，验证不超卖
 ./scripts/loadtest.sh
 
-# 10. 前端（另开终端，后端保持运行）：http://localhost:5173/m/home
+# 12. 前端（另开终端，后端保持运行）：http://localhost:5173/m/home
 cd frontend && npm install && npm run dev
 ```
 
@@ -195,7 +210,7 @@ cd frontend && npm install && npm run dev
 | 端 | 技术 | 说明 |
 | --- | --- | --- |
 | 用户端 | Vue 3.5 + Vant 4 + Pinia + Vue Router | 移动端 H5，桌面浏览器下按 480px 应用壳居中展示 |
-| 管理后台 | Vue 3.5 + Element Plus 2.9（中文 locale） | 深色侧边栏 + 表格/抽屉/弹窗，覆盖 6 类管理能力 |
+| 管理后台 | Vue 3.5 + Element Plus 2.9（中文 locale） | 深色侧边栏 + 表格/抽屉/弹窗，覆盖团长、活动、订单、核销、退款、账单、评价、商品分类、员工 9 类能力，并接入来单提醒 |
 | 工程 | Vite 6 + TypeScript + Axios | `/api` 代理到 8090；token 存 localStorage，401 自动跳登录 |
 | E2E | puppeteer-core + 无头 Chrome | 跑通主链路并产出 15 张截图，同时校验无 console/page 错误 |
 
@@ -272,6 +287,13 @@ node frontend/scripts/e2e.mjs
 | 压测 | 50 用户 × 3 请求并发（30 并发）抢 100 库存：成功 100、售罄 50、其他错误 0；Redis 库存 0、落库 100、流水 100；约 207 req/s | ✅ |
 | 前端 E2E | 用户端登录→活动→下单→支付→加购→结算→批次支付，管理端登录→看板/审批/订单/退款/账单，15 张截图，0 console/page error | ✅ |
 | 前端构建 | `npx vite build` 通过；用户端 Vant、管理端 Element Plus 按路由分包 | ✅ |
+| 评价 | 已核销订单评价成功，重复评价返回 5012；店铺均分 5.0、评价数 1 | ✅ |
+| 评价回复/审核 | 团长回复可见；管理员隐藏后 `status=0`，恢复后重新展示 | ✅ |
+| 分类与商品 | 新建/改名/禁用分类后可见分类 2 个；商品描述更新、上下架生效 | ✅ |
+| 图片与营业状态 | 上传 PNG 返回 `/uploads/xxx.png` 且可匿名访问；店铺休息中 `businessStatus=0` | ✅ |
+| 员工与自提点 | 添加核销员成功；新建自提点后列表 2 个 | ✅ |
+| 统计与导出 | 7 天趋势返回 7 个点、热销商品 ≥1；Excel 返回 xlsx Content-Type 且约 3.5KB | ✅ |
+| 来单提醒 | WebSocket 握手成功，支付后收到 `{type:"order.paid",orderNo,...}` 广播 | ✅ |
 
 ## 9. 接口一览
 
@@ -302,7 +324,16 @@ node frontend/scripts/e2e.mjs
 | 管理端·核销 | `GET /api/admin/verify-records?page&size` | 核销流水 |
 | 管理端·结算 | `GET /api/admin/settlement/bills?status&page&size`、`POST /api/admin/settlement/bills/{billNo}/settle` | 账单列表 / 确认打款 |
 | 管理端·退款 | `GET /api/admin/refunds?status&page&size`、`POST /api/admin/refunds/{refundNo}/approve`、`POST /api/admin/refunds/{refundNo}/reject` | 退款审核列表 / 通过（退款+回滚库存）/ 驳回 |
-| 管理端·看板 | `GET /api/admin/stats/overview` | 用户数、订单数、成交额、进行中活动、订单状态分布 |
+| 管理端·看板 | `GET /api/admin/stats/overview`、`GET /api/admin/stats/sales?days=7`、`GET /api/admin/stats/top-products?limit=10` | 经营概览 / 成交趋势 / 热销商品 |
+| 管理端·导出 | `GET /api/admin/orders/export.csv`、`GET /api/admin/orders/export.xlsx` | CSV（BOM）/ Excel（POI） |
+| 评价 | `POST /api/orders/{orderNo}/review`、`GET /api/shops/{shopId}/reviews`、`GET /api/products/{productId}/reviews`、`GET /api/reviews/mine`、`POST /api/reviews/{id}/reply` | 提交评价 / 店铺评价 / 商品评价 / 我的评价 / 回复 |
+| 管理端·评价 | `GET /api/admin/reviews?status`、`POST /api/admin/reviews/{id}/hide`、`POST /api/admin/reviews/{id}/show` | 评价审核 / 隐藏 / 恢复 |
+| 分类 | `GET /api/categories?shopId=`、`POST /api/categories`、`PUT /api/categories/{id}`、`DELETE /api/categories/{id}` | 分类管理（管理员可跨店） |
+| 员工 | `GET /api/staff?shopId=`、`POST /api/staff`、`DELETE /api/staff/{id}` | 员工列表 / 添加（按手机号） / 停用 |
+| 商品经营 | `GET /api/products/manage`、`PUT /api/products/{id}`、`POST /api/products/{id}/status?status=` | 商家商品列表 / 编辑 / 上下架 |
+| 店铺经营 | `POST /api/shops/{id}/business?status=`、`POST /api/files` | 营业状态切换 / 图片上传 |
+| 自提点管理 | `POST /api/pickup-points`、`PUT /api/pickup-points/{id}`、`DELETE /api/pickup-points/{id}` | 团长维护自提点 |
+| 来单提醒 | `WS /ws/orders?token=` | 支付成功广播 `order.paid` |
 
 管理端鉴权模型：`t_user.role`（`0` 普通用户、`1` 平台管理员），每个管理端接口都调用 `AdminService.requireAdmin` 二次校验（不依赖前端隐藏菜单）；`/api/admin/**` 不在登录白名单内，未登录直接 401，非管理员 403。白名单只对读请求放行，`POST /api/shops`、`POST /api/products` 这类写接口仍要求登录。
 

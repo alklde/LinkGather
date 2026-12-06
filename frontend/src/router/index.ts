@@ -31,7 +31,10 @@ const routes = [
       { path: 'orders', component: () => import('../views/admin/OrdersView.vue') },
       { path: 'verify', component: () => import('../views/admin/VerifyView.vue') },
       { path: 'refunds', component: () => import('../views/admin/RefundsView.vue') },
-      { path: 'bills', component: () => import('../views/admin/BillsView.vue') }
+      { path: 'bills', component: () => import('../views/admin/BillsView.vue') },
+      { path: 'reviews', component: () => import('../views/admin/ReviewsView.vue') },
+      { path: 'products', component: () => import('../views/admin/ProductsView.vue') },
+      { path: 'staff', component: () => import('../views/admin/StaffView.vue') }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/m/home' }

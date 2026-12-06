@@ -11,6 +11,7 @@ import org.apache.ibatis.annotations.Update;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface OrderMapper extends BaseMapper<Order> {
@@ -76,4 +77,26 @@ public interface OrderMapper extends BaseMapper<Order> {
 
     @Select("SELECT status, COUNT(*) AS cnt FROM t_order GROUP BY status")
     List<OrderStatusCount> countByStatus();
+
+    @Select("""
+            SELECT DATE(create_time) AS day, COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amount
+            FROM t_order
+            WHERE status IN (1, 2) AND create_time >= #{from}
+            GROUP BY DATE(create_time)
+            ORDER BY day
+            """)
+    List<Map<String, Object>> selectDailySales(@Param("from") LocalDateTime from);
+
+    @Select("""
+            SELECT a.product_id AS productId, p.name AS name, COUNT(*) AS cnt,
+                   COALESCE(SUM(o.amount), 0) AS amount
+            FROM t_order o
+            JOIN t_group_activity a ON a.id = o.activity_id
+            JOIN t_product p ON p.id = a.product_id
+            WHERE o.status IN (1, 2)
+            GROUP BY a.product_id, p.name
+            ORDER BY cnt DESC
+            LIMIT #{limit}
+            """)
+    List<Map<String, Object>> selectTopProducts(@Param("limit") int limit);
 }

@@ -16,6 +16,9 @@
         <el-menu-item index="/admin/verify">核销记录</el-menu-item>
         <el-menu-item index="/admin/refunds">退款审核</el-menu-item>
         <el-menu-item index="/admin/bills">结算账单</el-menu-item>
+        <el-menu-item index="/admin/reviews">评价审核</el-menu-item>
+        <el-menu-item index="/admin/products">商品与分类</el-menu-item>
+        <el-menu-item index="/admin/staff">员工管理</el-menu-item>
       </el-menu>
     </el-aside>
     <el-container>
@@ -36,7 +39,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { ElNotification } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 
@@ -51,13 +55,43 @@ const titleMap: Record<string, string> = {
   '/admin/orders': '订单管理',
   '/admin/verify': '核销记录',
   '/admin/refunds': '退款审核',
-  '/admin/bills': '结算账单'
+  '/admin/bills': '结算账单',
+  '/admin/reviews': '评价审核',
+  '/admin/products': '商品与分类',
+  '/admin/staff': '员工管理'
 }
 const title = computed(() => titleMap[route.path] || '邻集管理后台')
+
+let socket: WebSocket | null = null
+
+function connectNotify() {
+  const token = auth.accessToken
+  if (!token) return
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  socket = new WebSocket(`${proto}://${location.host}/ws/orders?token=${encodeURIComponent(token)}`)
+  socket.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data)
+      if (data.type === 'order.paid') {
+        ElNotification({
+          title: '来单提醒',
+          message: `新订单 ${data.orderNo}，金额 ¥${Number(data.amount).toFixed(2)}（${data.time}）`,
+          type: 'success',
+          duration: 6000
+        })
+      }
+    } catch {
+      // 忽略无法解析的消息
+    }
+  }
+}
 
 function goMall() {
   router.push('/m/home')
 }
+
+onMounted(connectNotify)
+onBeforeUnmount(() => socket?.close())
 
 async function logout() {
   await auth.logout()
