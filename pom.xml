@@ -26,6 +26,7 @@
     <module>lg-inventory</module>
     <module>lg-trade</module>
     <module>lg-fulfillment</module>
+    <module>lg-community</module>
     <module>lg-settlement</module>
     <module>lg-app</module>
   </modules>

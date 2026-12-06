@@ -10,12 +10,15 @@ CREATE TABLE t_user (
     phone       VARCHAR(20)  NOT NULL COMMENT '手机号',
     nickname    VARCHAR(50)  NOT NULL,
     avatar      VARCHAR(255) DEFAULT NULL,
+    bio         VARCHAR(200) DEFAULT NULL COMMENT '个人简介',
+    openid      VARCHAR(64)  DEFAULT NULL COMMENT '微信 openid（演示为 mock）',
     status      TINYINT      NOT NULL DEFAULT 1 COMMENT '1 正常 0 禁用',
     role        TINYINT      NOT NULL DEFAULT 0 COMMENT '0 普通用户 1 平台管理员',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE KEY uk_phone (phone)
+    UNIQUE KEY uk_phone (phone),
+    UNIQUE KEY uk_openid (openid)
 ) ENGINE = InnoDB COMMENT '用户';
 
 DROP TABLE IF EXISTS t_leader;
@@ -144,7 +147,9 @@ CREATE TABLE t_order (
     group_instance_id BIGINT        DEFAULT NULL,
     sku_id           BIGINT         NOT NULL,
     quantity         INT            NOT NULL DEFAULT 1,
-    amount           DECIMAL(10, 2) NOT NULL,
+    amount           DECIMAL(10, 2) NOT NULL COMMENT '实付金额（已减优惠）',
+    coupon_id        BIGINT         DEFAULT NULL COMMENT '使用的优惠券',
+    discount_amount  DECIMAL(10, 2) NOT NULL DEFAULT 0.00 COMMENT '优惠金额',
     status           TINYINT        NOT NULL DEFAULT 0 COMMENT '0 待支付 1 已支付 2 已核销 3 已取消 4 已退款',
     pay_time         DATETIME       DEFAULT NULL,
     verify_code      VARCHAR(32)    DEFAULT NULL,
@@ -340,3 +345,113 @@ CREATE TABLE t_idempotent_record (
     PRIMARY KEY (id),
     UNIQUE KEY uk_biz_key (biz_key)
 ) ENGINE = InnoDB COMMENT '幂等记录（资金/回调类操作落库兜底）';
+
+
+-- 收货/联系地址（账号资料的一部分；到店自提不依赖它，但账号体系需要）
+CREATE TABLE IF NOT EXISTS t_address (
+    id          BIGINT      NOT NULL,
+    user_id     BIGINT      NOT NULL,
+    receiver    VARCHAR(50) NOT NULL,
+    phone       VARCHAR(20) NOT NULL,
+    province    VARCHAR(50) DEFAULT NULL,
+    city        VARCHAR(50) DEFAULT NULL,
+    district    VARCHAR(50) DEFAULT NULL,
+    detail      VARCHAR(200) NOT NULL,
+    is_default  TINYINT     NOT NULL DEFAULT 0,
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_user (user_id)
+) ENGINE = InnoDB COMMENT '收货地址';
+
+-- 点评社区：探店笔记
+CREATE TABLE IF NOT EXISTS t_note (
+    id            BIGINT       NOT NULL,
+    user_id       BIGINT       NOT NULL,
+    title         VARCHAR(100) NOT NULL,
+    content       TEXT         NOT NULL,
+    images        VARCHAR(1000) DEFAULT NULL COMMENT '逗号分隔图片 URL',
+    shop_id       BIGINT       DEFAULT NULL,
+    activity_id   BIGINT       DEFAULT NULL,
+    like_count    INT          NOT NULL DEFAULT 0,
+    favorite_count INT         NOT NULL DEFAULT 0,
+    comment_count INT          NOT NULL DEFAULT 0,
+    view_count    INT          NOT NULL DEFAULT 0,
+    status        TINYINT      NOT NULL DEFAULT 1 COMMENT '1 正常 0 隐藏',
+    create_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_user (user_id, id),
+    KEY idx_status_time (status, id)
+) ENGINE = InnoDB COMMENT '探店笔记';
+
+CREATE TABLE IF NOT EXISTS t_note_like (
+    id          BIGINT   NOT NULL,
+    note_id     BIGINT   NOT NULL,
+    user_id     BIGINT   NOT NULL,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_note_user (note_id, user_id)
+) ENGINE = InnoDB COMMENT '笔记点赞';
+
+CREATE TABLE IF NOT EXISTS t_note_favorite (
+    id          BIGINT   NOT NULL,
+    note_id     BIGINT   NOT NULL,
+    user_id     BIGINT   NOT NULL,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_note_user (note_id, user_id)
+) ENGINE = InnoDB COMMENT '笔记收藏';
+
+CREATE TABLE IF NOT EXISTS t_note_comment (
+    id          BIGINT   NOT NULL,
+    note_id     BIGINT   NOT NULL,
+    user_id     BIGINT   NOT NULL,
+    content     VARCHAR(500) NOT NULL,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_note (note_id, id)
+) ENGINE = InnoDB COMMENT '笔记评论';
+
+CREATE TABLE IF NOT EXISTS t_follow (
+    id             BIGINT   NOT NULL,
+    user_id        BIGINT   NOT NULL,
+    follow_user_id BIGINT   NOT NULL,
+    create_time    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_follow (user_id, follow_user_id),
+    KEY idx_followed (follow_user_id)
+) ENGINE = InnoDB COMMENT '关注关系';
+
+-- 营销：优惠券模板与用户券
+CREATE TABLE IF NOT EXISTS t_coupon (
+    id          BIGINT       NOT NULL,
+    shop_id     BIGINT       DEFAULT NULL COMMENT 'NULL 表示平台券',
+    title       VARCHAR(100) NOT NULL,
+    type        TINYINT      NOT NULL DEFAULT 1 COMMENT '1 满减 2 折扣',
+    threshold   DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    amount      DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '满减金额',
+    discount    DECIMAL(5,2) DEFAULT NULL COMMENT '折扣率，如 0.85',
+    stock       INT          NOT NULL DEFAULT 0,
+    total       INT          NOT NULL DEFAULT 0,
+    begin_time  DATETIME     NOT NULL,
+    end_time    DATETIME     NOT NULL,
+    status      TINYINT      NOT NULL DEFAULT 1,
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_shop (shop_id, status)
+) ENGINE = InnoDB COMMENT '优惠券模板';
+
+CREATE TABLE IF NOT EXISTS t_user_coupon (
+    id          BIGINT   NOT NULL,
+    user_id     BIGINT   NOT NULL,
+    coupon_id   BIGINT   NOT NULL,
+    status      TINYINT  NOT NULL DEFAULT 0 COMMENT '0 未使用 1 已使用 2 已过期',
+    order_no    VARCHAR(32) DEFAULT NULL,
+    expire_time DATETIME NOT NULL,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_coupon (user_id, coupon_id),
+    KEY idx_order (order_no),
+    KEY idx_user_status (user_id, status)
+) ENGINE = InnoDB COMMENT '用户优惠券';

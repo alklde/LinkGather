@@ -6,6 +6,7 @@ import com.linkgather.common.exception.BizException;
 import com.linkgather.user.dto.LoginRequest;
 import com.linkgather.user.dto.LoginResponse;
 import com.linkgather.user.dto.RefreshRequest;
+import com.linkgather.user.dto.WechatLoginRequest;
 import com.linkgather.user.service.AuthService;
 import com.linkgather.user.service.SmsCodeService;
 import jakarta.validation.Valid;
@@ -40,6 +41,11 @@ public class AuthController {
     @PostMapping("/login")
     public Result<LoginResponse> login(@RequestBody @Valid LoginRequest request) {
         return Result.ok(authService.login(request.phone(), request.code()));
+    }
+
+    @PostMapping("/wechat")
+    public Result<LoginResponse> wechat(@RequestBody @Valid WechatLoginRequest request) {
+        return Result.ok(authService.wechatLogin(request.code()));
     }
 
     @PostMapping("/refresh")

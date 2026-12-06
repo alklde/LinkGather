@@ -10,6 +10,7 @@ export interface User {
   phone: string
   nickname: string
   avatar?: string
+  bio?: string
   role: number
 }
 
@@ -60,6 +61,8 @@ export interface Order {
   activityId: number
   quantity: number
   amount: number
+  discountAmount?: number
+  couponId?: number
   status: number
   statusText: string
   payTime?: string
@@ -137,6 +140,8 @@ export interface AdminOrder {
   skuId: number
   quantity: number
   amount: number
+  discountAmount?: number
+  couponId?: number
   status: number
   statusText: string
   payTime?: string
@@ -234,4 +239,88 @@ export interface TopProduct {
   name: string
   orderCount: number
   amount: number
+}
+
+
+export interface Note {
+  id: number
+  userId: number
+  title: string
+  content: string
+  images: string[]
+  authorName: string
+  authorAvatar?: string
+  shopId?: number
+  activityId?: number
+  likeCount: number
+  favoriteCount: number
+  commentCount: number
+  viewCount: number
+  liked: boolean
+  favorited: boolean
+  createTime: string
+}
+
+export interface NoteComment {
+  id: number
+  userId: number
+  nickname: string
+  avatar?: string
+  content: string
+  createTime: string
+}
+
+export interface Action { active: boolean; count: number }
+
+export interface UserProfile {
+  id: number
+  nickname: string
+  avatar?: string
+  bio?: string
+  noteCount: number
+  followerCount: number
+  followingCount: number
+  followed: boolean
+  self: boolean
+}
+
+export interface Coupon {
+  id: number
+  shopId?: number
+  title: string
+  type: number
+  threshold: number
+  amount?: number
+  discount?: number
+  stock: number
+  total: number
+  beginTime: string
+  endTime: string
+  claimed: boolean
+}
+
+export interface UserCoupon {
+  id: number
+  couponId: number
+  title: string
+  type: number
+  threshold: number
+  amount?: number
+  discount?: number
+  shopId?: number
+  status: number
+  statusText: string
+  orderNo?: string
+  expireTime: string
+}
+
+export interface Address {
+  id: number
+  receiver: string
+  phone: string
+  province?: string
+  city?: string
+  district?: string
+  detail: string
+  isDefault: boolean
 }

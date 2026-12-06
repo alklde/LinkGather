@@ -47,6 +47,14 @@ public enum ResultCode {
     REVIEW_NOT_FOUND(5011, "评价不存在"),
     REVIEW_DUPLICATE(5012, "该订单已评价"),
     STAFF_NOT_FOUND(2005, "员工不存在"),
+    COUPON_NOT_FOUND(4010, "优惠券不存在"),
+    COUPON_SOLD_OUT(4011, "优惠券已领完"),
+    COUPON_NOT_AVAILABLE(4012, "优惠券不在有效期内"),
+    COUPON_ALREADY_CLAIMED(4013, "已经领过这张券"),
+    COUPON_THRESHOLD_NOT_REACHED(4014, "订单金额未达到优惠券门槛"),
+    ADDRESS_NOT_FOUND(5013, "地址不存在"),
+    NOTE_NOT_FOUND(5014, "笔记不存在"),
+    FOLLOW_SELF(5015, "不能关注自己"),
     UPLOAD_FAILED(1003, "文件上传失败");
 
     private final int code;

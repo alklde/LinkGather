@@ -2,10 +2,10 @@ package com.linkgather.user.dto;
 
 import com.linkgather.user.entity.User;
 
-public record UserVO(Long id, String phone, String nickname, String avatar, Integer role) {
+public record UserVO(Long id, String phone, String nickname, String avatar, String bio, Integer role) {
 
     public static UserVO of(User user) {
-        return new UserVO(user.getId(), mask(user.getPhone()), user.getNickname(), user.getAvatar(),
+        return new UserVO(user.getId(), mask(user.getPhone()), user.getNickname(), user.getAvatar(), user.getBio(),
                 user.getRole());
     }
 

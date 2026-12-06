@@ -52,6 +52,32 @@ public class AuthService {
         return new LoginResponse(pair.accessToken(), pair.refreshToken(), pair.expiresIn(), UserVO.of(user));
     }
 
+    /** 微信登录（演示环境 mock：code 换 openid，不调真实微信接口）。 */
+    @Transactional
+    public LoginResponse wechatLogin(String code) {
+        if (code == null || code.isBlank()) {
+            throw new BizException(ResultCode.PARAM_INVALID, "code 不能为空");
+        }
+        String openid = "mock-" + code.trim();
+        User user = userMapper.selectOne(Wrappers.<User>lambdaQuery().eq(User::getOpenid, openid));
+        if (user == null) {
+            user = new User();
+            user.setId(idGenerator.nextId());
+            user.setOpenid(openid);
+            user.setPhone(mockWxPhone(openid));
+            user.setNickname("微信用户" + openid.substring(openid.length() - 4));
+            user.setStatus(1);
+            userMapper.insert(user);
+        }
+        TokenPair pair = jwtTokenService.issue(user.getId());
+        return new LoginResponse(pair.accessToken(), pair.refreshToken(), pair.expiresIn(), UserVO.of(user));
+    }
+
+    private String mockWxPhone(String openid) {
+        int hash = Math.abs(openid.hashCode());
+        return "wx" + String.format("%09d", hash % 1_000_000_000);
+    }
+
     private User register(String phone) {
         User user = new User();
         user.setId(idGenerator.nextId());

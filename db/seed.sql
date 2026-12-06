@@ -51,3 +51,31 @@ VALUES (7001, 6001, 3, 0, 0, DATE_ADD(NOW(), INTERVAL 24 HOUR)),
 INSERT INTO t_pickup_point (id, shop_id, name, address, longitude, latitude, status) VALUES
  (8001, 3001, '望京西路自提点', '北京市朝阳区望京西路 8 号', 116.470000, 39.990000, 1),
  (8002, 3002, '阜通东大街自提点', '北京市朝阳区阜通东大街 6 号', 116.480000, 39.995000, 1);
+
+-- 账号资料
+UPDATE t_user SET bio = '住在望京，爱拼团也爱分享' WHERE id = 1001;
+UPDATE t_user SET bio = '邻里鲜生店长，负责选品和售后' WHERE id = 1002;
+
+-- 优惠券：店铺满减 + 平台折扣
+INSERT INTO t_coupon (id, shop_id, title, type, threshold, amount, discount, stock, total, begin_time, end_time, status) VALUES
+ (7101, 3001, '满 20 减 5', 1, 20.00, 5.00, NULL, 200, 200, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), 1),
+ (7102, NULL, '全场 9 折（满 50 可用）', 2, 50.00, 0.00, 0.90, 100, 100, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), 1);
+
+-- 点评社区：两条探店笔记 + 关注 + 点赞
+INSERT INTO t_note (id, user_id, title, content, images, shop_id, activity_id, like_count, favorite_count, comment_count, status) VALUES
+ (8101, 1001, '望京这家自提点的蓝莓真的绝', '第一次跟团买蓝莓，125g×4 盒才 19.9，果子很新鲜，自提点就在小区门口，老板娘还送了冰袋。', '', 3001, 6001, 2, 1, 1, 1),
+ (8102, 1002, '团长选品笔记：红富士怎么挑', '看果形、看条纹、掂重量。我们店的 5 斤装都是当季采摘，拼团价 15.9，坏果包赔。', '', 3002, 6002, 1, 0, 0, 1);
+
+INSERT INTO t_follow (id, user_id, follow_user_id) VALUES
+ (8201, 1001, 1002),
+ (8202, 1002, 1001);
+
+INSERT INTO t_note_like (id, note_id, user_id) VALUES
+ (8301, 8101, 1002),
+ (8302, 8102, 1001);
+
+INSERT INTO t_note_favorite (id, note_id, user_id) VALUES
+ (8401, 8101, 1002);
+
+INSERT INTO t_note_comment (id, note_id, user_id, content) VALUES
+ (8501, 8101, 1002, '下次拼团记得喊我！');

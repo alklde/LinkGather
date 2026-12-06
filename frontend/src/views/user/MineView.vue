@@ -45,6 +45,10 @@
     </div>
 
     <div class="card menu">
+      <van-cell title="我的主页" is-link :to="`/m/users/${auth.user?.id}`" />
+      <van-cell title="个人资料" is-link to="/m/profile" />
+      <van-cell title="我的优惠券" is-link to="/m/coupons" />
+      <van-cell title="收货地址" is-link to="/m/addresses" />
       <van-cell v-if="auth.isAdmin" title="进入平台管理后台" is-link to="/admin/dashboard" />
       <van-cell title="退出登录" is-link @click="logout" />
     </div>

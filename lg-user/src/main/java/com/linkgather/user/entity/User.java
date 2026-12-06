@@ -13,6 +13,8 @@ public class User {
     private String phone;
     private String nickname;
     private String avatar;
+    private String bio;
+    private String openid;
     private Integer status;
     private Integer role;
     private LocalDateTime createTime;

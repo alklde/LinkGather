@@ -15,7 +15,8 @@
     <div class="card stack">
       <div class="row"><span class="label">订单号</span><span>{{ order.orderNo }}</span></div>
       <div class="row" v-if="order.batchNo"><span class="label">批次号</span><span>{{ order.batchNo }}</span></div>
-      <div class="row"><span class="label">金额</span><span class="price">¥{{ money(order.amount) }}</span></div>
+      <div class="row"><span class="label">实付金额</span><span class="price">¥{{ money(order.amount) }}</span></div>
+      <div class="row" v-if="Number(order.discountAmount) > 0"><span class="label">优惠券抵扣</span><span class="muted">-¥{{ money(order.discountAmount) }}</span></div>
       <div class="row"><span class="label">数量</span><span>{{ order.quantity }}</span></div>
       <div class="row"><span class="label">创建时间</span><span>{{ dateTime(order.createTime) }}</span></div>
       <div class="row" v-if="order.payTime"><span class="label">支付时间</span><span>{{ dateTime(order.payTime) }}</span></div>

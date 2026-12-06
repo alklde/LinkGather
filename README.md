@@ -150,9 +150,15 @@ submit ──(Lua 扣库存)──> publish order.create ──> Redis Stream
 - **权限**：平台管理员可管理任意店铺，团长只能管理自己的店（`ShopAccessService`）；核销人放宽为「平台管理员 / 本店团长 / 本店核销员」。
 - **统计与提醒**：近 7 天成交趋势、热销商品 TopN、订单 CSV/Excel 导出；支付成功后通过 WebSocket（`/ws/orders`，`?token=` 握手鉴权）向管理端广播来单提醒。
 
+### 4.9 点评社区 / 营销 / 账号
+
+- **社区**：`t_note` 笔记（标题、正文、最多 6 张图、可关联店铺/活动），关注流用一条 `user_id = 我 OR user_id IN (我关注的人)` 的倒序游标查询；热门榜用 Redis ZSet `lg:note:hot`（点赞 +1/-1），空榜时回退按点赞数排序。点赞/收藏/评论各一张表，计数用 `UPDATE ... SET count = count ± 1` 原子更新，不会因为并发丢计数。
+- **营销**：店铺券/平台券（满减、折扣），`t_coupon` 是券模板，`t_user_coupon` 是用户持有实例。领取用 Lua 扣 Redis 库存 + DB `stock > 0` 条件更新，`uk_user_coupon` 保证一人一券（冲突时回补库存）；下单时把券 CAS 置为「已使用」并绑定 `order_no`，关单/退款/解散再把券退回，避免券被重复使用或永久占用。
+- **账号**：个人资料（昵称/头像/简介）、收货地址簿（默认地址互斥）、微信登录演示（`POST /api/auth/wechat` 用 mock code 换 `mock-openid`，不依赖真实微信开放平台；生产只需替换成 code2session 并校验 state）。
+
 ## 5. 数据库表
 
-21 张表：`t_user`、`t_leader`、`t_shop`、`t_product`、`t_sku`、`t_group_activity`、`t_group_instance`、`t_order`、`t_payment`、`t_stock_log`、`t_pickup_point`、`t_verify_record`、`t_settlement_bill`、`t_settlement_item`、`t_reconcile_record`、`t_refund`、`t_cart_item`、`t_review`、`t_category`、`t_staff`、`t_idempotent_record`。
+29 张表：`t_user`、`t_leader`、`t_shop`、`t_product`、`t_sku`、`t_group_activity`、`t_group_instance`、`t_order`、`t_payment`、`t_stock_log`、`t_pickup_point`、`t_verify_record`、`t_settlement_bill`、`t_settlement_item`、`t_reconcile_record`、`t_refund`、`t_cart_item`、`t_review`、`t_category`、`t_staff`、`t_address`、`t_note`、`t_note_like`、`t_note_favorite`、`t_note_comment`、`t_follow`、`t_coupon`、`t_user_coupon`、`t_idempotent_record`。
 完整建表见 [`db/schema.sql`](db/schema.sql)，演示数据见 [`db/seed.sql`](db/seed.sql)。
 
 ## 6. 快速开始
@@ -183,16 +189,19 @@ java -jar lg-app/target/lg-app-1.0.0.jar
 # 8. 来单提醒冒烟：管理员建 WebSocket，用户下单支付后应收到广播
 node scripts/ws-smoke.mjs
 
-# 9. 异常链路演示（超时关单 / 拼团超时解散退款，会额外占用 8091、8092 端口）
+# 9. 社区/营销/账号冒烟：微信登录→资料/地址→社区关注流/点赞/收藏/评论/发布→领券→下单抵扣→关单退券→权限
+./scripts/community-smoke.sh
+
+# 10. 异常链路演示（超时关单 / 拼团超时解散退款，会额外占用 8091、8092 端口）
 ./scripts/demo-lifecycle.sh
 
-# 10. 集成测试（Testcontainers 自动拉起 MySQL 8 + Redis 7，需要本机 Docker）
+# 11. 集成测试（Testcontainers 自动拉起 MySQL 8 + Redis 7，需要本机 Docker）
 mvn verify
 
-# 11. 压测：50 用户 × 3 次并发下单，150 请求抢 100 库存，验证不超卖
+# 12. 压测：50 用户 × 3 次并发下单，150 请求抢 100 库存，验证不超卖
 ./scripts/loadtest.sh
 
-# 12. 前端（另开终端，后端保持运行）：http://localhost:5173/m/home
+# 13. 前端（另开终端，后端保持运行）：http://localhost:5173/m/home
 cd frontend && npm install && npm run dev
 ```
 
@@ -201,7 +210,7 @@ cd frontend && npm install && npm run dev
 - 演示账号：短信验证码为「本地回显」（`linkgather.sms.echo-code=true`，直接返回 `devCode`）。
   - 团长/用户：`13800000001`（种子用户 1001，已绑定团长 2001）
   - 平台管理员：`13900000000`（种子用户 1000，`role=1`）
-- 四个业务冒烟脚本 + 一个异常链路演示 + 集成测试 + 压测 + 前端 E2E，都已在实际环境中跑通，输出见下文「已验证结果」。
+- 五个业务冒烟脚本 + 一个异常链路演示 + 集成测试 + 压测 + 前端 E2E，都已在实际环境中跑通，输出见下文「已验证结果」。
 
 ## 7. 前端（Vue 3 用户端 + 管理后台）
 
@@ -212,7 +221,7 @@ cd frontend && npm install && npm run dev
 | 用户端 | Vue 3.5 + Vant 4 + Pinia + Vue Router | 移动端 H5，桌面浏览器下按 480px 应用壳居中展示 |
 | 管理后台 | Vue 3.5 + Element Plus 2.9（中文 locale） | 深色侧边栏 + 表格/抽屉/弹窗，覆盖团长、活动、订单、核销、退款、账单、评价、商品分类、员工 9 类能力，并接入来单提醒 |
 | 工程 | Vite 6 + TypeScript + Axios | `/api` 代理到 8090；token 存 localStorage，401 自动跳登录 |
-| E2E | puppeteer-core + 无头 Chrome | 跑通主链路并产出 15 张截图，同时校验无 console/page 错误 |
+| E2E | puppeteer-core + 无头 Chrome | 跑通主链路并产出 22 张截图（含社区、优惠券、资料页），同时校验无 console/page 错误 |
 
 目录：
 
@@ -221,7 +230,7 @@ frontend/
 ├── src/api/          # axios 封装、按域拆分的接口、与后端 VO 对齐的类型
 ├── src/stores/       # Pinia：登录态、角色
 ├── src/router/       # 用户端 /m/*、管理端 /admin/*，含登录与管理员守卫
-├── src/views/user/   # 首页、活动详情、购物车、订单、订单详情、我的、登录
+├── src/views/user/   # 首页、活动详情、社区/笔记详情/发布、优惠券、资料、地址、用户主页、购物车、订单、我的、登录
 ├── src/views/admin/  # 看板、团长审批、活动巡检、订单、核销、退款、账单、登录
 ├── src/layouts/      # 用户端 tabbar 布局、管理端侧边栏布局
 └── scripts/e2e.mjs   # 无头浏览器主链路回归 + 截图
@@ -241,8 +250,9 @@ npm run dev          # http://localhost:5173/m/home
 | --- | --- |
 | ![首页](frontend/docs/screenshots/01-home.png) | ![看板](frontend/docs/screenshots/10-admin-dashboard.png) |
 | ![活动详情](frontend/docs/screenshots/03-activity-detail.png) | ![订单管理](frontend/docs/screenshots/13-admin-orders.png) |
+| ![社区](frontend/docs/screenshots/19-community.png) | ![评价审核](frontend/docs/screenshots/16-admin-reviews.png) |
 
-全部 15 张截图在 `frontend/docs/screenshots/`（首页、活动详情、订单支付、购物车、结算弹窗、订单列表、我的、看板、团长审批、活动巡检、订单、退款、账单等）。
+全部 22 张截图在 `frontend/docs/screenshots/`（首页、活动详情、订单支付、购物车、结算弹窗、订单列表、我的、社区、笔记详情、优惠券、资料、看板、团长审批、活动巡检、订单、退款、账单、评价、商品、员工等）。
 
 E2E（后端 8090 + 前端 5173 已启动时）：
 
@@ -281,6 +291,12 @@ node frontend/scripts/e2e.mjs
 | 退款驳回 | 驳回后退款单 `status=2`，订单仍为已支付，库存与资金不变 | ✅ |
 | 已核销拒绝退款 | 核销后订单状态 2，再申请退款返回 `code=5004` | ✅ |
 | 退款越权 | 普通用户调用 `/api/admin/refunds/{no}/approve` 返回 HTTP 403 | ✅ |
+| 社区关注流 | 关注后能看到对方与自己的笔记，点赞/收藏/评论计数正确 | ✅ |
+| 发布笔记 | 新笔记可被详情与热门流读到，作者信息完整 | ✅ |
+| 优惠券领取 | Redis + DB 双扣库存，`t_user_coupon` 一人一张，重复领取被拒 | ✅ |
+| 下单抵扣 | 满 20 减 5 券：2 件 39.80 抵扣后实付 34.80，订单记录 `couponId/discountAmount` | ✅ |
+| 关单退券 | 取消订单后券状态回到未使用，可再次下单 | ✅ |
+| 营销越权 | 普通用户创建平台券返回 2002 | ✅ |
 | 库存并发（集成测试） | 60 线程抢 20 库存：成功 20、售罄 40、库存 0、`DEDUCT` 流水 20 | ✅ |
 | 回调幂等（集成测试） | 5 线程并发重复支付回调：支付单 1 条、幂等记录 1 条、入团 1 次、库存只扣 1 次 | ✅ |
 | 拆单支付（集成测试） | 两活动 1+2 件拆 2 单共用 `batchNo`；4 线程并发批次支付只成一次，两单已支付、库存分别扣减 | ✅ |
@@ -334,6 +350,10 @@ node frontend/scripts/e2e.mjs
 | 店铺经营 | `POST /api/shops/{id}/business?status=`、`POST /api/files` | 营业状态切换 / 图片上传 |
 | 自提点管理 | `POST /api/pickup-points`、`PUT /api/pickup-points/{id}`、`DELETE /api/pickup-points/{id}` | 团长维护自提点 |
 | 来单提醒 | `WS /ws/orders?token=` | 支付成功广播 `order.paid` |
+| 社区 | `POST /api/notes`、`GET /api/notes/feed`、`GET /api/notes/hot`、`GET /api/notes/{id}`、`GET /api/notes/user/{userId}`、`POST /api/notes/{id}/like`、`POST /api/notes/{id}/favorite`、`GET/POST /api/notes/{id}/comments` | 发布 / 关注流 / 热门 / 详情 / 用户笔记 / 点赞 / 收藏 / 评论 |
+| 社交 | `GET /api/users/{id}/profile`、`POST /api/users/{id}/follow`、`GET /api/users/{id}/followers`、`GET /api/users/{id}/following` | 主页 / 关注 / 粉丝 / 关注列表 |
+| 优惠券 | `GET /api/coupons?shopId=`、`POST /api/coupons`、`POST /api/coupons/{id}/claim`、`GET /api/coupons/mine`、`GET /api/coupons/available?shopId&amount` | 可领券 / 建券（管理员或团长）/ 领取 / 我的券 / 下单可用券 |
+| 账号 | `PUT /api/users/me`、`POST /api/auth/wechat`、`GET/POST/PUT/DELETE /api/addresses` | 资料 / 微信登录（mock）/ 地址簿 |
 
 管理端鉴权模型：`t_user.role`（`0` 普通用户、`1` 平台管理员），每个管理端接口都调用 `AdminService.requireAdmin` 二次校验（不依赖前端隐藏菜单）；`/api/admin/**` 不在登录白名单内，未登录直接 401，非管理员 403。白名单只对读请求放行，`POST /api/shops`、`POST /api/products` 这类写接口仍要求登录。
 

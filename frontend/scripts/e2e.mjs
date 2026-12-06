@@ -135,6 +135,23 @@ await goto('/m/mine')
 await sleep(600)
 await shot('09-mine')
 
+console.log('== 社区 / 营销 / 账号 ==')
+await goto('/m/community')
+await sleep(1500)
+await shot('19-community')
+const note = await page.$('.note-card')
+if (note) {
+  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }).catch(() => {}), note.click()])
+  await sleep(1200)
+  await shot('20-note-detail')
+}
+await goto('/m/coupons')
+await sleep(1200)
+await shot('21-coupons')
+await goto('/m/profile')
+await sleep(800)
+await shot('22-profile')
+
 console.log('== 管理端 ==')
 await goto('/admin/login')
 await login('13900000000', '登录后台')

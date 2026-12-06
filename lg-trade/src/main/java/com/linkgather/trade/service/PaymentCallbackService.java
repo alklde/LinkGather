@@ -4,6 +4,7 @@ import com.linkgather.common.api.ResultCode;
 import com.linkgather.common.exception.BizException;
 import com.linkgather.common.id.SnowflakeIdGenerator;
 import com.linkgather.common.tx.AfterCommit;
+import com.linkgather.marketing.service.CouponService;
 import com.linkgather.trade.dto.GroupVO;
 import com.linkgather.trade.dto.PaymentCallbackRequest;
 import com.linkgather.trade.dto.PayResultVO;
@@ -50,6 +51,7 @@ public class PaymentCallbackService {
     private final IdempotentRecordMapper idempotentRecordMapper;
     private final GroupService groupService;
     private final PaySigner paySigner;
+    private final CouponService couponService;
     private final SnowflakeIdGenerator idGenerator;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -85,6 +87,7 @@ public class PaymentCallbackService {
             if (latest.getStatus() == Order.STATUS_CANCELLED) {
                 // 已关单却又收到支付：钱照收、单退掉，绝不让已超时订单变成有效订单
                 orderMapper.markRefunded(request.orderNo());
+                couponService.releaseByOrderNo(request.orderNo());
                 log.warn("订单已关闭后收到支付，已自动退款 orderNo={}", request.orderNo());
                 return new PayResultVO(request.payNo(), request.orderNo(), request.amount(), false, null);
             }

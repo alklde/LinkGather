@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { authApi } from '../api/modules'
+import { accountApi, authApi } from '../api/modules'
 import type { User } from '../api/types'
 
 const ACCESS = 'lg_access'
@@ -25,6 +25,15 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     async login(phone: string, code: string) {
       const data = await authApi.login(phone, code)
+      this.accessToken = data.accessToken
+      this.refreshToken = data.refreshToken
+      this.user = data.user
+      localStorage.setItem(ACCESS, data.accessToken)
+      localStorage.setItem(REFRESH, data.refreshToken)
+      this.persistUser()
+    },
+    async wechatLogin(code: string) {
+      const data = await accountApi.wechat(code)
       this.accessToken = data.accessToken
       this.refreshToken = data.refreshToken
       this.user = data.user

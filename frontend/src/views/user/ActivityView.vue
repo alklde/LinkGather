@@ -40,9 +40,19 @@
         <span class="label">购买数量</span>
         <van-stepper v-model="quantity" :min="1" :max="20" />
       </div>
+      <div class="row" v-if="auth.isLoggedIn && coupons.length">
+        <span class="label">优惠券</span>
+        <van-tabs v-model:active="couponIndex" shrink>
+          <van-tab title="不使用" />
+          <van-tab v-for="c in coupons" :key="c.id" :title="`${c.title}`" />
+        </van-tabs>
+      </div>
       <div class="row total-row">
         <span class="label">应付金额</span>
-        <span class="price price-large">¥{{ money(Number(activity.groupPrice) * quantity) }}</span>
+        <span>
+          <span v-if="discount > 0" class="muted price-small" style="margin-right: 6px">已优惠 ¥{{ money(discount) }}</span>
+          <span class="price price-large">¥{{ money(payable) }}</span>
+        </span>
       </div>
     </div>
 
@@ -75,11 +85,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showFailToast, showSuccessToast } from 'vant'
-import { activityApi, cartApi, orderApi, reviewApi } from '../../api/modules'
-import type { ActivityDetail, Group, ReviewSummary } from '../../api/types'
+import { activityApi, cartApi, couponApi, orderApi, reviewApi } from '../../api/modules'
+import type { ActivityDetail, Group, ReviewSummary, UserCoupon } from '../../api/types'
 import { useAuthStore } from '../../stores/auth'
 import { countdown, dateTime, money } from '../../utils/format'
 
@@ -91,11 +101,22 @@ const detail = ref<ActivityDetail | null>(null)
 const group = ref<Group | null>(null)
 const reviews = ref<ReviewSummary | null>(null)
 const quantity = ref(1)
+const coupons = ref<UserCoupon[]>([])
+const couponIndex = ref(0)
 const left = ref<string | null>(null)
 const submitting = ref(false)
 let timer: number | undefined
 
 const activity = computed(() => detail.value!.activity)
+const selectedCoupon = computed(() => (couponIndex.value > 0 ? coupons.value[couponIndex.value - 1] : null))
+const gross = computed(() => Number(activity.value?.groupPrice || 0) * quantity.value)
+const discount = computed(() => {
+  const c = selectedCoupon.value
+  if (!c) return 0
+  const d = c.type === 1 ? Number(c.amount || 0) : gross.value * (1 - Number(c.discount || 1))
+  return Math.min(Math.max(d, 0), gross.value)
+})
+const payable = computed(() => Math.max(gross.value - discount.value, 0))
 const canJoin = computed(() => {
   if (!detail.value) return false
   if (!detail.value.joinable) return false
@@ -120,6 +141,13 @@ async function load() {
   reviewApi.byShop(detail.value.activity.shopId, { page: 1, size: 3 })
     .then((res) => (reviews.value = res))
     .catch(() => (reviews.value = null))
+  loadCoupons()
+}
+
+async function loadCoupons() {
+  if (!auth.isLoggedIn || !detail.value) return
+  coupons.value = await couponApi.available(detail.value.activity.shopId, gross.value).catch(() => [])
+  couponIndex.value = 0
 }
 
 function tick() {
@@ -146,7 +174,7 @@ async function join() {
   }
   submitting.value = true
   try {
-    const created = await orderApi.submit(activity.value.id, quantity.value)
+    const created = await orderApi.submit(activity.value.id, quantity.value, selectedCoupon.value?.couponId)
     showSuccessToast('下单成功，请完成支付')
     router.push(`/m/orders/${created.orderNo}`)
   } catch (e: any) {
@@ -156,6 +184,7 @@ async function join() {
   }
 }
 
+watch(quantity, () => loadCoupons())
 onMounted(load)
 onBeforeUnmount(() => window.clearInterval(timer))
 </script>

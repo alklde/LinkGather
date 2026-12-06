@@ -8,6 +8,7 @@ import com.linkgather.common.tx.AfterCommit;
 import com.linkgather.inventory.service.StockService;
 import com.linkgather.marketing.dto.ActivityVO;
 import com.linkgather.marketing.service.ActivityService;
+import com.linkgather.marketing.service.CouponService;
 import com.linkgather.trade.dto.GroupVO;
 import com.linkgather.trade.entity.GroupInstance;
 import com.linkgather.trade.entity.Order;
@@ -42,6 +43,7 @@ public class GroupService {
     private final GroupInstanceMapper groupMapper;
     private final OrderMapper orderMapper;
     private final ActivityService activityService;
+    private final CouponService couponService;
     private final StockService stockService;
     private final EventPublisher eventPublisher;
     private final SnowflakeIdGenerator idGenerator;
@@ -132,6 +134,7 @@ public class GroupService {
             AfterCommit.run(() -> toRollback.forEach(order ->
                     stockService.rollback(order.getActivityId(), order.getSkuId(), order.getOrderNo(),
                             order.getQuantity(), totalStockOf(order.getActivityId()))));
+            AfterCommit.run(() -> refunded.forEach(orderNo -> couponService.releaseByOrderNo(orderNo)));
             AfterCommit.run(() -> eventPublisher.publish(TOPIC_GROUP_DISSOLVED,
                     new GroupDissolvedEvent(group.getActivityId(), groupId, refunded)));
             log.info("拼团解散 groupInstanceId={}, 退款订单数={}", groupId, refunded.size());

@@ -1,7 +1,7 @@
 import http from './http'
 import type {
   Activity, ActivityDetail, AdminOrder, Bill, Cart, CheckoutResult, Group, Leader,
-  Category, LoginResponse, Order, OrderCreated, Overview, PageResult, PayResult, Refund, Review,
+  Category, LoginResponse, Order, OrderCreated, Overview, PageResult, PayResult, Refund, Review, Note, NoteComment, Action, UserProfile, Coupon, UserCoupon, Address,
   ReviewSummary, SalesPoint, Staff, TopProduct, User, VerifyRecord
 } from './types'
 
@@ -23,8 +23,8 @@ export const activityApi = {
 }
 
 export const orderApi = {
-  submit: (activityId: number, quantity: number) =>
-    http.post<any, OrderCreated>('/orders', { activityId, quantity }),
+  submit: (activityId: number, quantity: number, couponId?: number) =>
+    http.post<any, OrderCreated>('/orders', { activityId, quantity, couponId }),
   page: (params: { status?: number; page?: number; size?: number }) =>
     http.get<any, PageResult<Order>>('/orders', { params }),
   detail: (orderNo: string) => http.get<any, Order>(`/orders/${orderNo}`),
@@ -49,6 +49,42 @@ export const refundApi = {
   mine: (params: { status?: number; page?: number; size?: number }) =>
     http.get<any, PageResult<Refund>>('/refunds', { params }),
   detail: (refundNo: string) => http.get<any, Refund>(`/refunds/${refundNo}`)
+}
+
+export const communityApi = {
+  feed: (lastId?: number, size = 10) =>
+    http.get<any, Note[]>('/notes/feed', { params: { lastId, size } }),
+  hot: (limit = 10) => http.get<any, Note[]>('/notes/hot', { params: { limit } }),
+  detail: (id: number | string) => http.get<any, Note>(`/notes/${id}`),
+  publish: (data: { title: string; content: string; images?: string[] }) =>
+    http.post<any, Note>('/notes', data),
+  like: (id: number) => http.post<any, Action>(`/notes/${id}/like`),
+  favorite: (id: number) => http.post<any, Action>(`/notes/${id}/favorite`),
+  comment: (id: number, content: string) => http.post<any, NoteComment>(`/notes/${id}/comments`, { content }),
+  comments: (id: number) => http.get<any, NoteComment[]>(`/notes/${id}/comments`),
+  userNotes: (userId: number) => http.get<any, Note[]>(`/notes/user/${userId}`),
+  profile: (userId: number) => http.get<any, UserProfile>(`/users/${userId}/profile`),
+  follow: (userId: number) => http.post<any, Action>(`/users/${userId}/follow`),
+  followers: (userId: number) => http.get<any, any[]>(`/users/${userId}/followers`),
+  following: (userId: number) => http.get<any, any[]>(`/users/${userId}/following`)
+}
+
+export const couponApi = {
+  list: (shopId?: number) => http.get<any, Coupon[]>('/coupons', { params: { shopId } }),
+  claim: (id: number) => http.post<any, UserCoupon>(`/coupons/${id}/claim`),
+  mine: (status?: number) => http.get<any, UserCoupon[]>('/coupons/mine', { params: { status } }),
+  available: (shopId: number, amount: number) =>
+    http.get<any, UserCoupon[]>('/coupons/available', { params: { shopId, amount } })
+}
+
+export const accountApi = {
+  updateProfile: (data: { nickname?: string; avatar?: string; bio?: string }) =>
+    http.put<any, User>('/users/me', data),
+  wechat: (code: string) => http.post<any, LoginResponse>('/auth/wechat', { code }),
+  addresses: () => http.get<any, Address[]>('/addresses'),
+  addAddress: (data: Omit<Address, 'id'>) => http.post<any, Address>('/addresses', data),
+  updateAddress: (id: number, data: Omit<Address, 'id'>) => http.put<any, Address>(`/addresses/${id}`, data),
+  deleteAddress: (id: number) => http.delete(`/addresses/${id}`)
 }
 
 export const leaderApi = {

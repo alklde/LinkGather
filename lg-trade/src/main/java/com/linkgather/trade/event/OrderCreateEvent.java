@@ -12,5 +12,6 @@ import java.time.LocalDateTime;
  */
 public record OrderCreateEvent(String orderNo, Long userId, Long activityId, Long skuId,
                                Integer quantity, BigDecimal amount, Integer targetMembers,
-                               Integer totalStock, LocalDateTime deadline, String batchNo) {
+                               Integer totalStock, LocalDateTime deadline, String batchNo,
+                               Long couponId, BigDecimal discountAmount) {
 }

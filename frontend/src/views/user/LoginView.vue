@@ -17,6 +17,8 @@
       </van-field>
       <div class="tips">本地演示环境验证码会直接回显在下方提示中</div>
       <van-button type="primary" block round size="large" :loading="loading" @click="login">登录 / 注册</van-button>
+      <van-button block round plain type="success" :loading="wxLoading" @click="wechatLogin">微信一键登录（演示）</van-button>
+      <div class="muted price-small tip">真实环境由微信授权回调 code；这里用本地 mock 生成 openid，方便演示账号体系。</div>
       <div class="links">
         <router-link to="/admin/login">平台管理员入口</router-link>
       </div>
@@ -69,6 +71,21 @@ async function sendCode() {
     showFailToast(e.message || '发送失败')
   } finally {
     sending.value = false
+  }
+}
+
+const wxLoading = ref(false)
+
+async function wechatLogin() {
+  wxLoading.value = true
+  try {
+    await auth.wechatLogin('demo-' + Date.now())
+    const redirect = (router.currentRoute.value.query.redirect as string) || '/m/home'
+    router.replace(redirect)
+  } catch (e: any) {
+    showToast(e.message || '微信登录失败')
+  } finally {
+    wxLoading.value = false
   }
 }
 

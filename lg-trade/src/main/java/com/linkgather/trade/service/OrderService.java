@@ -13,6 +13,7 @@ import com.linkgather.common.tx.AfterCommit;
 import com.linkgather.inventory.service.StockService;
 import com.linkgather.marketing.dto.ActivityVO;
 import com.linkgather.marketing.service.ActivityService;
+import com.linkgather.marketing.service.CouponService;
 import com.linkgather.trade.config.TradeProperties;
 import com.linkgather.trade.dto.AdminOrderVO;
 import com.linkgather.trade.dto.CreateOrderRequest;
@@ -58,6 +59,7 @@ public class OrderService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final OrderMapper orderMapper;
+    private final CouponService couponService;
     private final ActivityService activityService;
     private final StockService stockService;
     private final EventPublisher eventPublisher;
@@ -69,7 +71,7 @@ public class OrderService {
 
     /** 直接购买单个活动：同步扣库存，异步落库。 */
     public OrderCreatedVO submit(Long userId, CreateOrderRequest request) {
-        return submit(userId, request.activityId(), request.quantity(), null);
+        return submit(userId, request.activityId(), request.quantity(), request.couponId(), null);
     }
 
     /**
@@ -79,28 +81,50 @@ public class OrderService {
      * 一个活动对应一个拼团实例，退款/解散都以团为单位，因此不能把多个团塞进一张订单。</p>
      */
     public OrderCreatedVO submit(Long userId, Long activityId, Integer quantity, String batchNo) {
+        return submit(userId, activityId, quantity, null, batchNo);
+    }
+
+    public OrderCreatedVO submit(Long userId, Long activityId, Integer quantity, Long couponId, String batchNo) {
         if (!rateLimiterService.tryAcquire("lg:rate:order:" + userId,
                 properties.getOrderRateLimit(), properties.getOrderRateWindowSeconds() * 1000L)) {
             throw new BizException(ResultCode.RATE_LIMITED);
         }
         ActivityVO activity = activityService.requireJoinable(activityId);
-        BigDecimal amount = activity.groupPrice().multiply(BigDecimal.valueOf(quantity));
+        BigDecimal gross = activity.groupPrice().multiply(BigDecimal.valueOf(quantity));
         String orderNo = generateOrderNo();
 
-        stockService.deduct(activity.id(), activity.skuId(), orderNo, quantity);
+        // 先占券再扣库存：券的 CAS 与订单号绑定，失败时按订单号退回
+        BigDecimal discount = BigDecimal.ZERO;
+        if (couponId != null) {
+            discount = couponService.use(userId, couponId, orderNo, gross);
+        }
+        BigDecimal amount = gross.subtract(discount);
+
+        try {
+            stockService.deduct(activity.id(), activity.skuId(), orderNo, quantity);
+        } catch (RuntimeException e) {
+            if (couponId != null) {
+                couponService.releaseByOrderNo(orderNo);
+            }
+            throw e;
+        }
 
         OrderCreateEvent event = new OrderCreateEvent(orderNo, userId, activity.id(), activity.skuId(),
-                quantity, amount, activity.targetMembers(), activity.totalStock(), activity.endTime(), batchNo);
+                quantity, amount, activity.targetMembers(), activity.totalStock(), activity.endTime(), batchNo,
+                couponId, discount);
         try {
             eventPublisher.publish(TOPIC_ORDER_CREATE, event);
         } catch (RuntimeException e) {
             // 事件没发出去，订单不会落库，库存必须立刻还回去，否则就漏了
             log.error("下单事件发布失败，回滚库存 orderNo={}", orderNo, e);
             stockService.rollback(activity.id(), activity.skuId(), orderNo, quantity, activity.totalStock());
+            if (couponId != null) {
+                couponService.releaseByOrderNo(orderNo);
+            }
             throw new BizException(ResultCode.SYSTEM_ERROR);
         }
-        log.info("下单成功 orderNo={}, userId={}, activityId={}, amount={}, batchNo={}",
-                orderNo, userId, activity.id(), amount, batchNo);
+        log.info("下单成功 orderNo={}, userId={}, activityId={}, amount={}, discount={}, batchNo={}",
+                orderNo, userId, activity.id(), amount, discount, batchNo);
         return new OrderCreatedVO(orderNo, LocalDateTime.now().plusMinutes(properties.getPayTimeoutMinutes()));
     }
 
@@ -123,6 +147,8 @@ public class OrderService {
         order.setSkuId(event.skuId());
         order.setQuantity(event.quantity());
         order.setAmount(event.amount());
+        order.setCouponId(event.couponId());
+        order.setDiscountAmount(event.discountAmount() == null ? BigDecimal.ZERO : event.discountAmount());
         order.setStatus(Order.STATUS_UNPAID);
         order.setVerifyCode(randomVerifyCode());
         order.setVersion(0);
@@ -151,6 +177,7 @@ public class OrderService {
         // 事务外回滚库存：事务已提交，库存回滚失败可以靠对账任务修复
         stockService.rollback(order.getActivityId(), order.getSkuId(), orderNo,
                 order.getQuantity(), totalStockOf(order.getActivityId()));
+        couponService.releaseByOrderNo(orderNo);
         log.info("订单超时关闭 orderNo={}", orderNo);
         return true;
     }
@@ -183,6 +210,7 @@ public class OrderService {
         }
         AfterCommit.run(() -> stockService.rollback(order.getActivityId(), order.getSkuId(), orderNo,
                 order.getQuantity(), totalStockOf(order.getActivityId())));
+        AfterCommit.run(() -> couponService.releaseByOrderNo(orderNo));
         log.info("用户取消订单 orderNo={}, userId={}", orderNo, userId);
         return OrderVO.of(orderMapper.selectByOrderNo(orderNo));
     }

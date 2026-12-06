@@ -9,6 +9,7 @@ import com.linkgather.common.id.SnowflakeIdGenerator;
 import com.linkgather.common.tx.AfterCommit;
 import com.linkgather.inventory.service.StockService;
 import com.linkgather.marketing.service.ActivityService;
+import com.linkgather.marketing.service.CouponService;
 import com.linkgather.trade.dto.RefundVO;
 import com.linkgather.trade.entity.Order;
 import com.linkgather.trade.entity.Refund;
@@ -50,6 +51,7 @@ public class RefundService {
     private final OrderService orderService;
     private final StockService stockService;
     private final ActivityService activityService;
+    private final CouponService couponService;
     private final SnowflakeIdGenerator idGenerator;
 
     @Transactional
@@ -136,6 +138,7 @@ public class RefundService {
         }
         AfterCommit.run(() -> stockService.rollback(order.getActivityId(), order.getSkuId(),
                 order.getOrderNo(), order.getQuantity(), totalStockOf(order.getActivityId())));
+        AfterCommit.run(() -> couponService.releaseByOrderNo(order.getOrderNo()));
         log.info("退款通过 refundNo={}, orderNo={}, adminId={}", refundNo, order.getOrderNo(), adminId);
         return RefundVO.of(refundMapper.selectByRefundNo(refundNo));
     }

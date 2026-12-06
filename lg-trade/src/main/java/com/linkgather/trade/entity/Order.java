@@ -26,6 +26,8 @@ public class Order {
     private Long skuId;
     private Integer quantity;
     private BigDecimal amount;
+    private Long couponId;
+    private BigDecimal discountAmount;
     private Integer status;
     private LocalDateTime payTime;
     private String verifyCode;

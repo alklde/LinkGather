@@ -14,6 +14,9 @@
     <dependency><groupId>com.linkgather</groupId><artifactId>lg-inventory</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.linkgather</groupId><artifactId>lg-trade</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.linkgather</groupId><artifactId>lg-fulfillment</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.linkgather</groupId><artifactId>lg-community</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <dependency><groupId>com.linkgather</groupId><artifactId>lg-settlement</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId><scope>runtime</scope></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
