@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # 压测：多用户并发下单，验证「Redis Lua 扣减 + 流水」在真实 HTTP 并发下不超卖。
-# 设计：50 个用户 × 3 次并发下单 = 150 个请求，活动库存 100，期望 100 成功、50 售罄，
-#       结束后 Redis 库存 = 0，DEDUCT 流水 = 100，订单落库 = 100（异步消费者）。
+# 设计：1000 个用户 × 3 次并发下单 = 3000 个请求，活动库存 2000，期望 2000 成功、1000 售罄，
+#       结束后 Redis 库存 = 0，DEDUCT 流水 = 2000，订单落库 = 2000（异步消费者）。
+#       可用 USERS / PER_USER / STOCK / CONCURRENCY 覆盖，三个数需满足 USERS*PER_USER > STOCK。
 # 前置：docker compose up -d（MySQL 3308 / Redis 6382）、mvn package
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 BASE=${BASE:-http://localhost:8090}
-CONCURRENCY=${CONCURRENCY:-30}
-USERS=${USERS:-50}
+CONCURRENCY=${CONCURRENCY:-128}
+USERS=${USERS:-1000}
 PER_USER=${PER_USER:-3}
-STOCK=${STOCK:-100}
+STOCK=${STOCK:-2000}
 MYSQL_CONTAINER=${MYSQL_CONTAINER:-linkgather-mysql}
 LOG=runs/app-loadtest.log
 WORK=runs/loadtest
@@ -56,7 +57,7 @@ LEADER_TOKEN=$(login 13800000001)
 START=$(date '+%Y-%m-%d %H:%M:%S')
 END=$(date -d '+1 day' '+%Y-%m-%d %H:%M:%S')
 ACT=$(curl -s -X POST "$BASE/api/activities" -H "Authorization: Bearer $LEADER_TOKEN" -H 'Content-Type: application/json' \
-  -d "{\"shopId\":3001,\"productId\":4001,\"skuId\":5001,\"title\":\"压测活动-$(date +%s)\",\"groupPrice\":9.90,\"originPrice\":39.90,\"targetMembers\":1000,\"totalStock\":$STOCK,\"startTime\":\"$START\",\"endTime\":\"$END\"}")
+  -d "{\"shopId\":3001,\"productId\":4001,\"skuId\":5001,\"title\":\"压测活动-$(date +%s)\",\"groupPrice\":9.90,\"originPrice\":39.90,\"targetMembers\":10000,\"totalStock\":$STOCK,\"startTime\":\"$START\",\"endTime\":\"$END\"}")
 ACT_ID=$(echo "$ACT" | jqget 'd.get("data",{}).get("activity",{}).get("id","")')
 [ -z "$ACT_ID" ] && { echo "[fail] 开团失败: $ACT"; exit 1; }
 echo "activityId=$ACT_ID"
@@ -66,7 +67,7 @@ echo "== 2. 登录 $USERS 个用户，每人 $PER_USER 个并发请求"
 REQ="$WORK/requests.txt"
 : > "$REQ"
 for i in $(seq 1 "$USERS"); do
-  TOKEN=$(login "13900001$(printf '%03d' "$i")")
+  TOKEN=$(login "1390000$(printf '%04d' "$i")")
   [ -z "$TOKEN" ] && { echo "[fail] 第 $i 个用户登录失败"; exit 1; }
   for _ in $(seq 1 "$PER_USER"); do echo "$TOKEN" >> "$REQ"; done
 done
@@ -101,9 +102,9 @@ STOCK_LEFT=$(curl -s "$BASE/api/inventory/activities/$ACT_ID/stock?skuId=5001" -
 check "Redis 剩余库存" "$STOCK_LEFT" "0"
 
 # ---------- 6. 异步落库与流水（等待消费者追平） ----------
-echo "== 5. 等待异步落库（最多 30s）"
+echo "== 5. 等待异步落库（最多 90s）"
 DB_ORDERS=0; DB_LOGS=0
-for _ in $(seq 1 30); do
+for _ in $(seq 1 90); do
   DB_ORDERS=$(docker exec "$MYSQL_CONTAINER" mysql -uroot -proot123 -N -B linkgather \
     -e "SELECT COUNT(*) FROM t_order WHERE activity_id=$ACT_ID" 2>/dev/null | tr -d '\r')
   DB_LOGS=$(docker exec "$MYSQL_CONTAINER" mysql -uroot -proot123 -N -B linkgather \
