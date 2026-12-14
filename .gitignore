@@ -13,3 +13,5 @@ frontend/dist/
 # 学习手册/个人材料不进仓库
 docs/learn/
 docs/resume/
+
+.marscode/

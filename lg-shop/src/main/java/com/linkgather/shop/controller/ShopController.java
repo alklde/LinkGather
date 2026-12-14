@@ -61,6 +61,12 @@ public class ShopController {
         return Result.ok(shopService.toggleBusiness(id, status));
     }
 
+    @GetMapping("/mine")
+    public Result<List<ShopVO>> mine() {
+        Leader leader = leaderService.requireApproved(UserContext.require());
+        return Result.ok(shopService.listByLeader(leader.getId()));
+    }
+
     @PostMapping
     public Result<ShopVO> create(@RequestBody @Valid CreateShopRequest request) {
         Leader leader = leaderService.requireApproved(UserContext.require());

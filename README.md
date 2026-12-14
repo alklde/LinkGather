@@ -221,10 +221,10 @@ cd frontend && npm install && npm run dev
 
 | 端 | 技术 | 说明 |
 | --- | --- | --- |
-| 用户端 | Vue 3.5 + Vant 4 + Pinia + Vue Router | 移动端 H5，桌面浏览器下按 480px 应用壳居中展示 |
+| 用户端 | Vue 3.5 + TypeScript + Element Plus + Vant + Pinia + Vue Router | 桌面网页布局（1200px 版心 + 响应式），首页、社区、拼团详情、购物车、订单、我的、团长中心 |
 | 管理后台 | Vue 3.5 + Element Plus 2.9（中文 locale） | 深色侧边栏 + 表格/抽屉/弹窗，覆盖团长、活动、订单、核销、退款、账单、评价、商品分类、员工 9 类能力，并接入来单提醒 |
 | 工程 | Vite 6 + TypeScript + Axios | `/api` 代理到 8090；token 存 localStorage，401 自动跳登录 |
-| E2E | puppeteer-core + 无头 Chrome | 跑通主链路并产出 22 张截图（含社区、优惠券、资料页），同时校验无 console/page 错误 |
+| E2E | puppeteer-core + 无头 Chrome | 跑通主链路并产出 24 张截图（含团长开团、社区、优惠券、资料页），同时校验无 console/page 错误 |
 
 目录：
 
@@ -233,9 +233,9 @@ frontend/
 ├── src/api/          # axios 封装、按域拆分的接口、与后端 VO 对齐的类型
 ├── src/stores/       # Pinia：登录态、角色
 ├── src/router/       # 用户端 /m/*、管理端 /admin/*，含登录与管理员守卫
-├── src/views/user/   # 首页、活动详情、社区/笔记详情/发布、优惠券、资料、地址、用户主页、购物车、订单、我的、登录
+├── src/views/user/   # 首页、活动详情、团长中心、社区/笔记详情/发布、优惠券、资料、地址、用户主页、购物车、订单、我的、登录
 ├── src/views/admin/  # 看板、团长审批、活动巡检、订单、核销、退款、账单、登录
-├── src/layouts/      # 用户端 tabbar 布局、管理端侧边栏布局
+├── src/layouts/      # 用户端桌面顶栏布局、管理端侧边栏布局
 └── scripts/e2e.mjs   # 无头浏览器主链路回归 + 截图
 ```
 
@@ -254,8 +254,9 @@ npm run dev          # http://localhost:5173/m/home
 | ![首页](frontend/docs/screenshots/01-home.png) | ![看板](frontend/docs/screenshots/10-admin-dashboard.png) |
 | ![活动详情](frontend/docs/screenshots/03-activity-detail.png) | ![订单管理](frontend/docs/screenshots/13-admin-orders.png) |
 | ![社区](frontend/docs/screenshots/19-community.png) | ![评价审核](frontend/docs/screenshots/16-admin-reviews.png) |
+| ![团长中心](frontend/docs/screenshots/23-leader-center.png) | ![开团成功](frontend/docs/screenshots/24-leader-created-new-activity.png) |
 
-全部 22 张截图在 `frontend/docs/screenshots/`（首页、活动详情、订单支付、购物车、结算弹窗、订单列表、我的、社区、笔记详情、优惠券、资料、看板、团长审批、活动巡检、订单、退款、账单、评价、商品、员工等）。
+全部 24 张截图在 `frontend/docs/screenshots/`（首页、活动详情、订单支付、购物车、结算弹窗、订单列表、我的、团长中心、开团成功、社区、笔记详情、优惠券、资料、看板、团长审批、活动巡检、订单、退款、账单、评价、商品、员工等）。
 
 E2E（后端 8090 + 前端 5173 已启动时）：
 
@@ -263,7 +264,7 @@ E2E（后端 8090 + 前端 5173 已启动时）：
 node frontend/scripts/e2e.mjs
 ```
 
-脚本会走一遍：登录 → 活动详情 → 下单 → 支付 → 加购 → 结算 → 批次支付 → 我的 → 管理员登录 → 6 个管理页，任一 console error 或页面异常即退出码 1。
+脚本会走一遍：登录 → 活动详情 → 下单 → 支付 → 核销评价 → 加购 → 结算 → 批次支付 → 我的 → 团长中心开团 → 管理员登录 → 6 个管理页，任一 console error 或页面异常即退出码 1。
 
 ## 8. 已验证结果
 
@@ -304,8 +305,8 @@ node frontend/scripts/e2e.mjs
 | 回调幂等（集成测试） | 5 线程并发重复支付回调：支付单 1 条、幂等记录 1 条、入团 1 次、库存只扣 1 次 | ✅ |
 | 拆单支付（集成测试） | 两活动 1+2 件拆 2 单共用 `batchNo`；4 线程并发批次支付只成一次，两单已支付、库存分别扣减 | ✅ |
 | 压测 | 1000 用户 × 3 请求（128 并发）抢 2000 库存：成功 2000、售罄 1000、其他错误 0；Redis 库存 0、落库 2000、流水 2000；约 300 req/s | ✅ |
-| 前端 E2E | 用户端登录→活动→下单→支付→加购→结算→批次支付，管理端登录→看板/审批/订单/退款/账单/评价/商品/员工，22 张截图，0 console/page error | ✅ |
-| 前端构建 | `npx vite build` 通过；用户端 Vant、管理端 Element Plus 按路由分包 | ✅ |
+| 前端 E2E | 用户端登录→活动→下单→支付→核销评价→加购→结算→批次支付→我的→团长中心开团，管理端登录→看板/审批/订单/退款/账单/评价/商品/员工，24 张截图，0 console/page error | ✅ |
+| 前端构建 | `npx vite build` 通过；桌面网页版用户端与管理端均为 Element Plus，少量 Vant 移动组件按路由分包 | ✅ |
 | 评价 | 已核销订单评价成功，重复评价返回 5012；店铺均分 5.0、评价数 1 | ✅ |
 | 评价回复/审核 | 团长回复可见；管理员隐藏后 `status=0`，恢复后重新展示 | ✅ |
 | 分类与商品 | 新建/改名/禁用分类后可见分类 2 个；商品描述更新、上下架生效 | ✅ |

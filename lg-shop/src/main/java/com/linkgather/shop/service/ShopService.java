@@ -93,6 +93,11 @@ public class ShopService {
         return ShopVO.of(shop);
     }
 
+    /** 团长自己的店铺列表。 */
+    public List<ShopVO> listByLeader(Long leaderId) {
+        return shopMapper.selectByLeaderId(leaderId).stream().map(ShopVO::of).toList();
+    }
+
     /** 就近店铺：Redis GEO 排序，避免 MySQL 全表算距离。 */
     public List<NearbyShopVO> nearby(double longitude, double latitude, double radiusKm, int limit) {
         GeoResults<RedisGeoCommands.GeoLocation<String>> results = redisTemplate.opsForGeo().search(

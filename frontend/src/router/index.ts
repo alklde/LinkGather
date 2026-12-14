@@ -23,7 +23,8 @@ const routes = [
       { path: 'cart', component: () => import('../views/user/CartView.vue'), meta: { requiresAuth: true } },
       { path: 'orders', component: () => import('../views/user/OrdersView.vue'), meta: { requiresAuth: true } },
       { path: 'orders/:orderNo', component: () => import('../views/user/OrderDetailView.vue'), meta: { requiresAuth: true } },
-      { path: 'mine', component: () => import('../views/user/MineView.vue'), meta: { requiresAuth: true } }
+      { path: 'mine', component: () => import('../views/user/MineView.vue'), meta: { requiresAuth: true } },
+      { path: 'leader', component: () => import('../views/user/LeaderCenterView.vue'), meta: { requiresAuth: true } }
     ]
   },
   {

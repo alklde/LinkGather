@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="narrow-page">
     <van-nav-bar title="收货地址" left-arrow @click-left="$router.back()" />
     <van-empty v-if="!list.length" description="还没有地址" image-size="70" />
     <div v-for="a in list" :key="a.id" class="card addr">

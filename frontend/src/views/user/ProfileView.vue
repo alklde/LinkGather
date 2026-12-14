@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="narrow-page">
     <van-nav-bar title="个人资料" left-arrow @click-left="$router.back()" />
     <van-form class="card" @submit="save">
       <van-field v-model="nickname" label="昵称" maxlength="50" placeholder="给自己起个名字" />

@@ -21,6 +21,18 @@ export interface LoginResponse {
   user: User
 }
 
+export interface Shop {
+  id: number
+  leaderId: number
+  name: string
+  logo?: string
+  address: string
+  longitude: number
+  latitude: number
+  status: number
+  businessStatus: number
+}
+
 export interface Activity {
   id: number
   shopId: number
@@ -107,6 +119,19 @@ export interface CheckoutResult {
   batchNo: string
   totalAmount: number
   orders: OrderCreated[]
+}
+
+export interface CreateActivityPayload {
+  shopId: number
+  productId: number
+  skuId: number
+  title: string
+  groupPrice: number
+  originPrice: number
+  targetMembers: number
+  totalStock: number
+  startTime: string
+  endTime: string
 }
 
 export interface Leader {

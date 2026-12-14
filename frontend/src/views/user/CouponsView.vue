@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="narrow-page">
     <van-nav-bar title="优惠券" left-arrow @click-left="$router.back()" />
     <van-tabs v-model:active="tab">
       <van-tab title="领券中心">

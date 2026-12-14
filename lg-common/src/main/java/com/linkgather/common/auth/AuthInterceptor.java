@@ -49,6 +49,9 @@ public class AuthInterceptor implements HandlerInterceptor {
             boolean safeMethod = "GET".equalsIgnoreCase(request.getMethod())
                     || "HEAD".equalsIgnoreCase(request.getMethod());
             if (anyMethod || safeMethod) {
+                // 公开读接口也可能带 token（如 /api/shops/mine）：有 token 就解析出用户，
+                // 没有或失效则按匿名访问，不能把公开接口变成必须登录。
+                attachUserIfPresent(request);
                 return true;
             }
         }
@@ -63,6 +66,22 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
         UserContext.set(claims.userId());
         return true;
+    }
+
+    private void attachUserIfPresent(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        if (header == null || !header.startsWith("Bearer ")) {
+            return;
+        }
+        try {
+            TokenClaims claims = jwtTokenService.parse(header.substring(7), TokenType.ACCESS);
+            Boolean blacklisted = redisTemplate.hasKey(BLACKLIST_KEY_PREFIX + claims.jti());
+            if (!Boolean.TRUE.equals(blacklisted)) {
+                UserContext.set(claims.userId());
+            }
+        } catch (RuntimeException ignored) {
+            // 公开接口的坏 token 按匿名处理
+        }
     }
 
     @Override

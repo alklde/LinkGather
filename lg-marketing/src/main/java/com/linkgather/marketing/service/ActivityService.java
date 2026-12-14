@@ -175,6 +175,22 @@ public class ActivityService {
         return PageResult.of(page.getTotal(), pageNo, pageSize, records);
     }
 
+    /** 团长工作台：只查自己店铺下的活动。 */
+    public PageResult<ActivityVO> pageByLeader(Long leaderId, long pageNo, long pageSize) {
+        Page<GroupActivity> page = activityMapper.selectPage(Page.of(pageNo, pageSize),
+                Wrappers.<GroupActivity>lambdaQuery()
+                        .inSql(GroupActivity::getShopId, "SELECT id FROM t_shop WHERE leader_id = " + leaderId)
+                        .orderByDesc(GroupActivity::getId));
+        List<ActivityVO> records = new ArrayList<>(page.getRecords().size());
+        for (GroupActivity activity : page.getRecords()) {
+            ActivityVO vo = load(activity.getId());
+            if (vo != null) {
+                records.add(withEffectiveStatus(vo));
+            }
+        }
+        return PageResult.of(page.getTotal(), pageNo, pageSize, records);
+    }
+
     /** 热门榜：ZSet 记录成团热度，读取时只取前 N 个 id 再走缓存。 */
     public List<ActivityDetailVO> hot(int limit) {
         Set<String> ids = redisTemplate.opsForZSet().reverseRange(HOT_KEY, 0, limit - 1L);

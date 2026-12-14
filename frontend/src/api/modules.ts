@@ -1,6 +1,6 @@
 import http from './http'
 import type {
-  Activity, ActivityDetail, AdminOrder, Bill, Cart, CheckoutResult, Group, Leader,
+  Activity, ActivityDetail, AdminOrder, Bill, Cart, CheckoutResult, CreateActivityPayload, Group, Leader, Shop,
   Category, LoginResponse, Order, OrderCreated, Overview, PageResult, PayResult, Refund, Review, Note, NoteComment, Action, UserProfile, Coupon, UserCoupon, Address,
   ReviewSummary, SalesPoint, Staff, TopProduct, User, VerifyRecord
 } from './types'
@@ -19,7 +19,11 @@ export const activityApi = {
   page: (params: { status?: number; page?: number; size?: number }) =>
     http.get<any, PageResult<Activity>>('/activities', { params }),
   hot: () => http.get<any, Activity[]>('/activities/hot'),
-  group: (activityId: number | string) => http.get<any, Group>(`/groups/activities/${activityId}`)
+  group: (activityId: number | string) => http.get<any, Group>(`/groups/activities/${activityId}`),
+  create: (payload: CreateActivityPayload) => http.post<any, ActivityDetail>('/activities', payload),
+  mine: (params: { page?: number; size?: number }) =>
+    http.get<any, PageResult<Activity>>('/activities/mine', { params }),
+  stop: (id: number) => http.post(`/activities/${id}/stop`)
 }
 
 export const orderApi = {
@@ -122,6 +126,8 @@ export const staffApi = {
 export const productApi = {
   manage: (params: { shopId?: number; page?: number; size?: number }) =>
     http.get<any, PageResult<any>>('/products/manage', { params }),
+  create: (payload: { shopId: number; name: string; category: string; description?: string; mainImage?: string; skus: { name: string; price: number }[] }) =>
+    http.post<any, any>('/products', payload),
   update: (id: number, payload: any) => http.put(`/products/${id}`, payload),
   toggle: (id: number, status: number) => http.post(`/products/${id}/status?status=${status}`),
   upload: (file: File) => {
@@ -132,6 +138,9 @@ export const productApi = {
 }
 
 export const shopApi = {
+  mine: () => http.get<any, Shop[]>('/shops/mine'),
+  create: (payload: { name: string; address: string; longitude: number; latitude: number; logo?: string }) =>
+    http.post<any, Shop>('/shops', payload),
   business: (shopId: number | string, status: number) => http.post(`/shops/${shopId}/business?status=${status}`)
 }
 

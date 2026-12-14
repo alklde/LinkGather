@@ -53,6 +53,13 @@ public class ActivityController {
         return Result.ok(activityService.page(status, page, Math.min(size, 50)));
     }
 
+    @GetMapping("/mine")
+    public Result<PageResult<ActivityVO>> mine(@RequestParam(defaultValue = "1") long page,
+                                               @RequestParam(defaultValue = "10") long size) {
+        Leader leader = leaderService.requireApproved(UserContext.require());
+        return Result.ok(activityService.pageByLeader(leader.getId(), page, Math.min(size, 50)));
+    }
+
     @GetMapping("/hot")
     public Result<List<ActivityDetailVO>> hot(@RequestParam(defaultValue = "10") int limit) {
         return Result.ok(activityService.hot(Math.min(limit, 50)));

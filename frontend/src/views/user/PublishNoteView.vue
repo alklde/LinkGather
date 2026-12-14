@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="narrow-page">
     <van-nav-bar title="发布笔记" left-arrow @click-left="$router.back()" />
     <van-form class="card form" @submit="submit">
       <van-field v-model="title" label="标题" placeholder="一句话说清楚：哪里、什么、值不值" maxlength="100" />

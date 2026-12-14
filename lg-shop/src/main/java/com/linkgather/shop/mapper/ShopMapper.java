@@ -12,4 +12,7 @@ public interface ShopMapper extends BaseMapper<Shop> {
 
     @Select("SELECT id FROM t_shop")
     List<Long> selectAllIds();
+
+    @Select("SELECT * FROM t_shop WHERE leader_id = #{leaderId} ORDER BY id DESC")
+    List<Shop> selectByLeaderId(@org.apache.ibatis.annotations.Param("leaderId") Long leaderId);
 }
